@@ -16,7 +16,8 @@
 ## Start
     cp .env.example .env
     pnpm install
-    pnpm dev            # all Next.js apps + NestJS
+    pnpm dev            # all Next.js apps
+    pnpm dev:api        # NestJS API
     pnpm dev:ai         # OpenJarvis (python)
     pnpm new:division   # add another division app (4007-4019)
 

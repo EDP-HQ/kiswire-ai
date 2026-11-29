@@ -17,13 +17,13 @@ importers:
 
   apps/finance:
     dependencies:
-      '@kiswire/auth':
+      '@factory_ai/auth':
         specifier: workspace:*
         version: link:../../packages/auth
-      '@kiswire/types':
+      '@factory_ai/types':
         specifier: workspace:*
         version: link:../../packages/types
-      '@kiswire/ui':
+      '@factory_ai/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       next:
@@ -48,13 +48,13 @@ importers:
 
   apps/hr:
     dependencies:
-      '@kiswire/auth':
+      '@factory_ai/auth':
         specifier: workspace:*
         version: link:../../packages/auth
-      '@kiswire/types':
+      '@factory_ai/types':
         specifier: workspace:*
         version: link:../../packages/types
-      '@kiswire/ui':
+      '@factory_ai/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       next:
@@ -79,13 +79,13 @@ importers:
 
   apps/inventory:
     dependencies:
-      '@kiswire/auth':
+      '@factory_ai/auth':
         specifier: workspace:*
         version: link:../../packages/auth
-      '@kiswire/types':
+      '@factory_ai/types':
         specifier: workspace:*
         version: link:../../packages/types
-      '@kiswire/ui':
+      '@factory_ai/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       next:
@@ -110,13 +110,13 @@ importers:
 
   apps/it:
     dependencies:
-      '@kiswire/auth':
+      '@factory_ai/auth':
         specifier: workspace:*
         version: link:../../packages/auth
-      '@kiswire/types':
+      '@factory_ai/types':
         specifier: workspace:*
         version: link:../../packages/types
-      '@kiswire/ui':
+      '@factory_ai/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       next:
@@ -141,13 +141,13 @@ importers:
 
   apps/login:
     dependencies:
-      '@kiswire/auth':
+      '@factory_ai/auth':
         specifier: workspace:*
         version: link:../../packages/auth
-      '@kiswire/types':
+      '@factory_ai/types':
         specifier: workspace:*
         version: link:../../packages/types
-      '@kiswire/ui':
+      '@factory_ai/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       next:
@@ -172,13 +172,13 @@ importers:
 
   apps/maintenance:
     dependencies:
-      '@kiswire/auth':
+      '@factory_ai/auth':
         specifier: workspace:*
         version: link:../../packages/auth
-      '@kiswire/types':
+      '@factory_ai/types':
         specifier: workspace:*
         version: link:../../packages/types
-      '@kiswire/ui':
+      '@factory_ai/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       next:
@@ -203,13 +203,13 @@ importers:
 
   apps/production:
     dependencies:
-      '@kiswire/auth':
+      '@factory_ai/auth':
         specifier: workspace:*
         version: link:../../packages/auth
-      '@kiswire/types':
+      '@factory_ai/types':
         specifier: workspace:*
         version: link:../../packages/types
-      '@kiswire/ui':
+      '@factory_ai/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       next:
@@ -234,13 +234,13 @@ importers:
 
   apps/quality:
     dependencies:
-      '@kiswire/auth':
+      '@factory_ai/auth':
         specifier: workspace:*
         version: link:../../packages/auth
-      '@kiswire/types':
+      '@factory_ai/types':
         specifier: workspace:*
         version: link:../../packages/types
-      '@kiswire/ui':
+      '@factory_ai/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       next:
@@ -265,7 +265,7 @@ importers:
 
   packages/auth:
     dependencies:
-      '@kiswire/types':
+      '@factory_ai/types':
         specifier: workspace:*
         version: link:../types
       jose:
