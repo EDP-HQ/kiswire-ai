@@ -2,7 +2,9 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 from factory_agents import get_agent
 
-app = FastAPI(title="Kiswire OpenJarvis")
+app = FastAPI(title="Factory AI", 
+              description="Open Multi-Agent AI for Factory Operations", 
+              version="0.0.1")
 
 class Msg(BaseModel):
     division: str = "GENERAL"
