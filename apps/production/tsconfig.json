@@ -1,0 +1,5 @@
+{
+  "extends": "../../packages/config/tsconfig.base.json",
+  "compilerOptions": { "plugins": [{ "name": "next" }], "paths": { "@/*": ["./*"] }, "incremental": true },
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx"], "exclude": ["node_modules"]
+}

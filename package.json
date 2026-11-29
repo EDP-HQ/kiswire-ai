@@ -1,0 +1,14 @@
+{
+  "name": "kiswire-jarvis",
+  "private": true,
+  "packageManager": "pnpm@9.12.0",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "dev:ai": "cd services/openjarvis && uvicorn main:app --reload --port 8000",
+    "new:division": "bash scripts/new-division.sh"
+  },
+  "devDependencies": { "turbo": "^2.3.0", "typescript": "^5.6.0" }
+}

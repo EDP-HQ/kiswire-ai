@@ -1,0 +1,20 @@
+export type RoleCode =
+  | "it_admin" | "division_editor" | "division_approver"
+  | "cross_division_editor" | "division_viewer" | "sql_executor";
+
+export interface Scope { role: RoleCode; divisionId: number | null; factoryId: number | null }
+
+export interface Session {
+  sub: number; username: string;
+  divisionId: number | null; factoryId: number | null;
+  roles: RoleCode[]; scopes: Scope[];
+}
+
+export type StepType = "input" | "approval" | "agent" | "notify" | "sql";
+export interface WorkflowStep { id: string; type: StepType; label?: string; role?: string; agent?: string; action?: string }
+export interface WorkflowDefinition {
+  trigger: { type: "form" | "schedule" | "voice" | "file"; formId?: string };
+  steps: WorkflowStep[];
+  transitions: { from: string; to: string; when?: string }[];
+}
+export type VersionStatus = "draft" | "pending_approval" | "published" | "superseded" | "rejected";
