@@ -1,4 +1,6 @@
 import { Module } from "@nestjs/common";
-@Module({ controllers: [], providers: [] })
+import { AuthModule } from "../auth/auth.module";
+import { AdminUsersController } from "./admin-users.controller";
+
+@Module({ imports: [AuthModule], controllers: [AdminUsersController] })
 export class AdminModule {}
-// TODO: see docs/reference for the controller/service code

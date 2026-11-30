@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { ConfigModule } from "@nestjs/config";
+import { ConfigModule, ConfigService } from "@nestjs/config";
 import { JwtModule } from "@nestjs/jwt";
 import { DbModule } from "./db/db.module";
 import { AuthModule } from "./auth/auth.module";
@@ -20,9 +20,13 @@ import { resolve } from "node:path";
       ],
     }),
 
-    JwtModule.register({
+    JwtModule.registerAsync({
       global: true,
-      secret: process.env.JWT_SECRET,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        secret: config.getOrThrow<string>("JWT_SECRET"),
+        verifyOptions: { algorithms: ["HS256"] },
+      }),
     }),
 
     DbModule,

@@ -5,9 +5,14 @@ import { AppModule } from "./app.module";
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const port = Number(process.env.API_PORT || 9000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error("API_PORT must be an integer from 1 to 65535");
+  }
+  app.enableShutdownHooks();
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   // allow the Next.js apps 4000-4020 and OpenJarvis 8000
   app.enableCors({ origin: [/^http:\/\/localhost:(40\d\d|8000)$/], credentials: true });
-  await app.listen(9000);
+  await app.listen(port);
 }
 bootstrap();

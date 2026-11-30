@@ -1,4 +1,7 @@
 import { Module } from "@nestjs/common";
-@Module({ controllers: [], providers: [] })
+import { AuthModule } from "../auth/auth.module";
+import { WorkflowsController } from "./workflows.controller";
+import { WorkflowsService } from "./workflows.service";
+
+@Module({ imports: [AuthModule], controllers: [WorkflowsController], providers: [WorkflowsService] })
 export class WorkflowsModule {}
-// TODO: see docs/reference for the controller/service code

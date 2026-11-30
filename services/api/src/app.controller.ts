@@ -1,4 +1,4 @@
-import { Controller, Get } from "@nestjs/common";
+import { Controller, Get, ServiceUnavailableException } from "@nestjs/common";
 import { DbService } from "./db/db.service";
 
 @Controller()
@@ -16,7 +16,11 @@ export class AppController {
 
   @Get("health")
   async getHealth() {
-    await this.db.jarvis.request().query("SELECT 1 AS healthy");
+    try {
+      await (await this.db.jarvis).request().query("SELECT 1 AS healthy");
+    } catch {
+      throw new ServiceUnavailableException("JARVIS_DB is unavailable");
+    }
 
     return {
       status: "ok",

@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
+import { Injectable, Logger, OnModuleDestroy, ServiceUnavailableException } from "@nestjs/common";
 import * as sql from "mssql";
 
 interface FactoryDatabase {
@@ -9,38 +9,71 @@ interface FactoryDatabase {
 }
 
 @Injectable()
-export class DbService implements OnModuleInit, OnModuleDestroy {
-  private jarvisPool: sql.ConnectionPool | undefined;
+export class DbService implements OnModuleDestroy {
+  private readonly logger = new Logger(DbService.name);
+  private readonly centralPools = new Map<string, Promise<sql.ConnectionPool>>();
   private readonly factoryPools = new Map<string, Promise<sql.ConnectionPool>>();
 
-  get jarvis(): sql.ConnectionPool {
-    if (!this.jarvisPool) {
-      throw new Error("JARVIS_DB connection is not initialized");
-    }
-
-    return this.jarvisPool;
+  get jarvis(): Promise<sql.ConnectionPool> {
+    return this.getCentralPool("JARVIS", "JARVIS_DB");
   }
 
-  async onModuleInit(): Promise<void> {
-    this.jarvisPool = await new sql.ConnectionPool({
-      server: this.requiredEnv("JARVIS_SERVER"),
-      database: "JARVIS_DB",
-      user: this.requiredEnv("JARVIS_USER"),
-      password: this.requiredEnv("JARVIS_PASS"),
+  get ksb(): Promise<sql.ConnectionPool> {
+    return this.getCentralPool("KSB", "KSB");
+  }
+
+  private getCentralPool(prefix: string, database: string): Promise<sql.ConnectionPool> {
+    const existing = this.centralPools.get(prefix);
+    if (existing) return existing;
+
+    const connection = this.connect(prefix, database).catch((error: unknown) => {
+      this.centralPools.delete(prefix);
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(`Could not connect to ${database}: ${message}`);
+      throw new ServiceUnavailableException(`${database} is unavailable`);
+    });
+    this.centralPools.set(prefix, connection);
+    return connection;
+  }
+
+  private async connect(prefix: string, database: string): Promise<sql.ConnectionPool> {
+    const port = process.env[`${prefix}_PORT`]?.trim();
+    return new sql.ConnectionPool({
+      server: this.requiredEnv(`${prefix}_SERVER`),
+      database: process.env[`${prefix}_DATABASE`]?.trim() || database,
+      user: this.requiredEnv(`${prefix}_USER`),
+      password: this.requiredEnv(`${prefix}_PASS`, false),
+      port: port ? Number(port) : undefined,
       options: { encrypt: false, trustServerCertificate: true },
     }).connect();
   }
 
   async onModuleDestroy(): Promise<void> {
-    const factoryResults = await Promise.allSettled(this.factoryPools.values());
-    const pools = [
-      ...(this.jarvisPool ? [this.jarvisPool] : []),
-      ...factoryResults.flatMap((result) =>
-        result.status === "fulfilled" ? [result.value] : [],
-      ),
-    ];
+    const results = await Promise.allSettled([...this.centralPools.values(), ...this.factoryPools.values()]);
+    await Promise.all(results.flatMap((result) =>
+      result.status === "fulfilled" ? [result.value.close()] : [],
+    ));
+  }
 
-    await Promise.all(pools.map((pool) => pool.close()));
+  async transaction<T>(run: (transaction: sql.Transaction) => Promise<T>): Promise<T> {
+    const transaction = (await this.jarvis).transaction();
+    await transaction.begin();
+    try {
+      const result = await run(transaction);
+      await transaction.commit();
+      return result;
+    } catch (error) {
+      await transaction.rollback().catch(() => undefined);
+      throw error;
+    }
+  }
+
+  async audit(transaction: sql.Transaction, userId: number, entity: string, id: number, action: string) {
+    const entityId = String(id);
+    await transaction.request().query`
+      INSERT INTO dbo.audit_log (user_id, entity, entity_id, action)
+      VALUES (${userId}, ${entity}, ${entityId}, ${action})
+    `;
   }
 
   async getFactoryPool(factoryCode: string): Promise<sql.ConnectionPool> {
@@ -65,12 +98,12 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async createFactoryPool(code: string): Promise<sql.ConnectionPool> {
-    const result = await this.jarvis
+    const result = await (await this.jarvis)
       .request()
       .input("code", sql.NVarChar(10), code)
       .query<FactoryDatabase>(
         `SELECT db_server, db_name, secret_ref, is_active
-         FROM factories
+         FROM dbo.factories
          WHERE code = @code`,
       );
     const factory = result.recordset[0];
@@ -97,12 +130,12 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     }).connect();
   }
 
-  private requiredEnv(name: string): string {
-    const value = process.env[name]?.trim();
-    if (!value) {
+  private requiredEnv(name: string, trim = true): string {
+    const value = process.env[name];
+    if (!value?.trim()) {
       throw new Error(`Required environment variable ${name} is not set`);
     }
 
-    return value;
+    return trim ? value.trim() : value;
   }
 }
