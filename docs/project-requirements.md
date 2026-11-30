@@ -51,6 +51,28 @@ The API enforces permissions using the user's current profile, home assignment, 
 
 **Current state.** OpenJarvis session verification and agent routing are implemented. The registered agents do not yet return replies. The collection requests page and API module are placeholders. See the [OpenJarvis service](../services/openjarvis/main.py) and [collection request notes](../services/api/src/sql-requests/README.md).
 
+## Approval gate and audit log pattern
+
+### Approval gate
+
+| Operation | Gate | Effect |
+| --- | --- | --- |
+| Workflow publication (implemented) | A scoped editor submits a draft to `pending_approval`. A division approver or IT administrator with the required scope publishes that version. The API also accepts an existing version in the `approved` state. | Publication records the approver and timestamp, makes the version current, and archives the previous published version. The current published definition stays available while a draft is under review. |
+| Workflow rollback or archival (implemented) | NestJS checks the caller's publish permission for the workflow's division and factory scope. | Rollback publishes a new version copied from an earlier published definition. Archival removes the workflow from active reads. |
+| Home assignment and role changes (implemented) | NestJS requires a global IT administrator. | The administrator applies the change directly and the API records it in the audit log. |
+| Factory database collection request (planned) | Record the requester, factory, division, and exact requested change. Require both division approver and IT approval for that change before execution. A change to the request after approval requires fresh approval. | NestJS executes the approved operation using an allow-listed, parameterized statement and records the execution result. |
+
+Enforce gates in NestJS using the actor's current permissions, the target scope, and the stored state. A publication request for a draft that has yet to be submitted, or from an actor outside the required approval scope, must leave the current published version intact. See the [workflow service](../services/api/src/workflows/workflows.service.ts) and [collection request notes](../services/api/src/sql-requests/README.md).
+
+### Audit log
+
+- **Record the actor, target, action, and time.** The current writer stores the acting JARVIS user ID, entity type, entity ID, and action in `JARVIS_DB.dbo.audit_log`. The database supplies the UTC timestamp. For workflow actions, the entity ID is the workflow ID. Version-level approval information is stored in workflow history.
+- **Commit the change and its audit entry together.** Workflow and user administration changes write their audit entry in the same JARVIS transaction. If the audit insert fails, the change rolls back. Examples include workflow `submit`, `publish`, `rollback`, and `archive`, plus role `grant` and `revoke`.
+- **Link collection request events by request ID.** For the planned collection request feature, record submission, each approval decision, and the execution result against the same request. Record the factory and division and include enough detail to identify the approved operation and outcome. Exclude passwords, tokens, and sensitive field values from audit details.
+- **Reconcile execution across databases.** A factory database write and a JARVIS audit write can fail separately. Use a durable execution reference to reconcile the outcome before retrying. A retry must avoid applying a change twice.
+
+The schema supports optional `factory_id`, `division_id`, and `detail` fields. The current audit writer leaves those fields empty. See the [audit schema](../db/jarvis_db.sql) and [audit writer](../services/api/src/db/db.service.ts).
+
 ## Data, deployment, and operations
 
 - Use the KSB database as the read-only source for authentication and `JARVIS_DB` for profiles, identity mappings, factories, divisions, grants, workflow definitions and versions, and audit events. Keep passwords out of JARVIS profiles, session tokens, and agent logs.
@@ -68,6 +90,8 @@ See the [setup guide](../README.md), [database schema](../db/jarvis_db.sql), and
 | Sign in with a first-time KSB account | The user receives a distinct JARVIS profile with no initial role grants. |
 | Grant and revoke a scoped pilot role | The user can perform a role-dependent action after the grant and can no longer perform it after revocation. A user outside the workflow scope cannot access its definition. |
 | Complete a representative workflow | An editor creates and submits a draft, an authorized approver publishes it, and users in the intended scope can read the published definition. The workflow history and audit log reflect the changes. |
+| Attempt to bypass the workflow approval gate | An attempt to publish an unsubmitted draft or publish without the required scoped role is rejected. The current published version remains the same. |
+| Verify audit records for successful changes | Submission, publication, and role changes produce audit entries with the acting user, target, action, and UTC timestamp. Workflow history identifies the published version and approver. |
 
 ## Decisions to confirm
 
