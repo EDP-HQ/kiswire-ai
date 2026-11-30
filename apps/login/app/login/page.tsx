@@ -1,15 +1,16 @@
 "use client";
 import { useState } from "react";
-import { Button, FormField } from "@kiswire/ui";
+import { Button, FormField } from "@factory_ai/ui";
+import { loginDestination } from "../divisions";
 
 export default function Login() {
   const [u, setU] = useState(""); const [p, setP] = useState(""); const [err, setErr] = useState("");
   async function submit() {
     const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: u, password: p }) });
-    if (!r.ok) return setErr("Invalid user or password");
+    if (!r.ok) return setErr(r.status === 503 ? "Sign-in is unavailable. Please try again shortly." : "Invalid user or password");
     const { divisionHome } = await r.json();
     const next = new URLSearchParams(location.search).get("next");
-    location.href = next ?? divisionHome ?? "/";
+    location.href = loginDestination(next, location.href) ?? loginDestination(divisionHome, location.href) ?? "/";
   }
   return (
     <div style={{ maxWidth: 360, margin: "10vh auto", fontFamily: "system-ui" }}>

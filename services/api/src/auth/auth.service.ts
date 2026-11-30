@@ -2,6 +2,7 @@ import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { compare } from "bcryptjs";
 import { DbService } from "../db/db.service";
+import { SESSION_TTL_SECONDS } from "./auth.constants";
 
 interface RoleScope {
   role: string;
@@ -56,10 +57,19 @@ export class AuthService {
       SELECT id FROM dbo.users WHERE username = ${canonicalName};
     `);
     const user = await this.getSession(accounts.recordset[0].id);
-    return { accessToken: await this.jwt.signAsync(user, { expiresIn: "8h" }), user };
+    return { accessToken: await this.jwt.signAsync(user, { expiresIn: SESSION_TTL_SECONDS }), user };
   }
 
-  async getSession(id: number): Promise<UserSession> {
+  async authenticate(token: string): Promise<UserSession> {
+    const payload = await this.jwt.verifyAsync<{ sub: number }>(token).catch(() => null);
+    const subject = payload?.sub;
+    if (typeof subject !== "number" || !Number.isInteger(subject) || subject <= 0 || subject > 2147483647) {
+      throw new UnauthorizedException();
+    }
+    return this.getSession(subject);
+  }
+
+  private async getSession(id: number): Promise<UserSession> {
     const result = await (await this.db.jarvis).request().query<Account & {
       role: string | null;
       scopeDivisionId: number | null;

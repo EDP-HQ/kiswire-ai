@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import type { WorkflowDefinition } from "@kiswire/types";
+import type { WorkflowDefinition } from "@factory_ai/types";
 // Placeholder: JSON editor. Replace later with a drag-and-drop step builder.
 export function WorkflowEditor({ value, onChange }: { value: WorkflowDefinition; onChange: (v: WorkflowDefinition) => void }) {
   const [text, setText] = React.useState(JSON.stringify(value, null, 2));

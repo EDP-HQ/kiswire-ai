@@ -268,9 +268,6 @@ importers:
       '@factory_ai/types':
         specifier: workspace:*
         version: link:../types
-      jose:
-        specifier: ^5.9.0
-        version: 5.10.0
       next:
         specifier: ^14.2.0
         version: 14.2.35(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -281,9 +278,16 @@ importers:
 
   packages/ui:
     dependencies:
+      '@factory_ai/types':
+        specifier: workspace:*
+        version: link:../types
       react:
         specifier: ^18.3.0
         version: 18.3.1
+    devDependencies:
+      '@types/react':
+        specifier: ^18.3.0
+        version: 18.3.32
 
   services/api:
     dependencies:
@@ -1416,9 +1420,6 @@ packages:
   jest-worker@27.5.1:
     resolution: {integrity: sha512-7vuh85V5cdDofPyxn58nrPjBktZo0u9x1g8WtjQol+jZDaE+fhN+cIvTj11GndBnMnyfrUOG1sZQxCdjKh+DKg==}
     engines: {node: '>= 10.13.0'}
-
-  jose@5.10.0:
-    resolution: {integrity: sha512-s+3Al/p9g32Iq+oqXxkW//7jk2Vig6FF1CFqzVXoTUXt2qz89YWbL+OwS17NFYEvxC35n0FKeGO2LGYSxeM2Gg==}
 
   js-md4@0.3.2:
     resolution: {integrity: sha512-/GDnfQYsltsjRswQhN9fhv3EMw2sCpUdrdxyWDOUK7eyD++r3gRhzgiQgc/x4MAv2i1iuQ4lxO5mvqM3vj4bwA==}
@@ -3460,8 +3461,6 @@ snapshots:
       '@types/node': 20.19.43
       merge-stream: 2.0.0
       supports-color: 8.1.1
-
-  jose@5.10.0: {}
 
   js-md4@0.3.2: {}
 

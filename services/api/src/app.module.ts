@@ -1,6 +1,5 @@
 import { Module } from "@nestjs/common";
-import { ConfigModule, ConfigService } from "@nestjs/config";
-import { JwtModule } from "@nestjs/jwt";
+import { ConfigModule } from "@nestjs/config";
 import { DbModule } from "./db/db.module";
 import { AuthModule } from "./auth/auth.module";
 import { WorkflowsModule } from "./workflows/workflows.module";
@@ -17,16 +16,8 @@ import { resolve } from "node:path";
       envFilePath: [
         resolve(__dirname, "../.env"),
         resolve(__dirname, "../../../.env"),
+        resolve(__dirname, "../../../.env.local"),
       ],
-    }),
-
-    JwtModule.registerAsync({
-      global: true,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        secret: config.getOrThrow<string>("JWT_SECRET"),
-        verifyOptions: { algorithms: ["HS256"] },
-      }),
     }),
 
     DbModule,

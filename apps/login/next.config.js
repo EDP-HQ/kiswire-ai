@@ -1,2 +1,2 @@
 /** @type {import('next').NextConfig} */
-module.exports = { transpilePackages: ["@kiswire/ui", "@kiswire/auth", "@kiswire/types"] };
+module.exports = { transpilePackages: ["@factory_ai/ui", "@factory_ai/auth", "@factory_ai/types"] };

@@ -1,8 +1,8 @@
 import { CanActivate, ExecutionContext, Injectable, SetMetadata, UnauthorizedException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Reflector } from "@nestjs/core";
-import { JwtService } from "@nestjs/jwt";
 import { timingSafeEqual } from "node:crypto";
+import { SESSION_COOKIE } from "./auth.constants";
 import { AuthService, UserSession } from "./auth.service";
 
 const ALLOW_SERVICE_TOKEN = Symbol("allowServiceToken");
@@ -16,7 +16,6 @@ export interface AuthenticatedRequest {
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(
-    private readonly jwt: JwtService,
     private readonly auth: AuthService,
     private readonly config: ConfigService,
     private readonly reflector: Reflector,
@@ -33,23 +32,14 @@ export class JwtAuthGuard implements CanActivate {
       return true;
     }
 
+    const cookiePrefix = SESSION_COOKIE + "=";
     const cookie = request.headers.cookie?.split(";")
       .map((entry) => entry.trim())
-      .find((entry) => entry.startsWith("jarvis_token="));
-    const token = bearer ?? cookie?.slice("jarvis_token=".length);
+      .find((entry) => entry.startsWith(cookiePrefix));
+    const token = bearer ?? cookie?.slice(cookiePrefix.length);
     if (!token) throw new UnauthorizedException();
 
-    let subject: number;
-    try {
-      const payload = await this.jwt.verifyAsync<{ sub: number }>(token);
-      subject = payload.sub;
-      if (!Number.isInteger(subject) || subject <= 0 || subject > 2147483647) {
-        throw new UnauthorizedException();
-      }
-    } catch {
-      throw new UnauthorizedException();
-    }
-    request.user = await this.auth.getSession(subject);
+    request.user = await this.auth.authenticate(token);
     return true;
   }
 

@@ -1,18 +1,29 @@
-import { NextResponse } from "next/server";
-import { COOKIE } from "@kiswire/auth";
-
-// division -> app port (for redirect after login)
-const HOME: Record<string, string> = { MAINTENANCE: "http://localhost:4001", FINANCE: "http://localhost:4002", IT: "http://localhost:4020" };
+import { requestOrigin } from "@factory_ai/auth";
+import { divisionHome } from "../../divisions";
+import { authJson, forwardSessionCookie, isSameOrigin, postAuth } from "../auth-upstream";
 
 export async function POST(req: Request) {
-  const body = await req.json();
-  const r = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/login`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-  });
-  if (!r.ok) return NextResponse.json({ error: "invalid" }, { status: 401 });
-  const { accessToken, user } = await r.json();
-  const res = NextResponse.json({ ok: true, divisionHome: HOME[user.divisionCode ?? ""] });
-  // NOTE: cookies are per-host (not per-port), so localhost:4000-4020 share this cookie.
-  res.cookies.set(COOKIE, accessToken, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 8 * 3600 });
-  return res;
+  if (!isSameOrigin(req)) return authJson({ error: "forbidden" }, 403);
+  if (req.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json") {
+    return authJson({ error: "invalid_request" }, 415);
+  }
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return authJson({ error: "invalid_request" }, 400);
+  }
+  try {
+    const response = await postAuth("/auth/login", body);
+    if (response.status === 400) return authJson({ error: "invalid_request" }, 400);
+    if (response.status === 401) return authJson({ error: "invalid" }, 401);
+    if (!response.ok) return authJson({ error: "unavailable" }, 503);
+    const { user } = await response.json();
+    return forwardSessionCookie(response, authJson({
+      ok: true,
+      divisionHome: divisionHome(user.divisionCode, requestOrigin(req)),
+    }));
+  } catch {
+    return authJson({ error: "unavailable" }, 503);
+  }
 }
