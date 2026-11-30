@@ -1,0 +1,72 @@
+.panel {
+  max-width: 42rem;
+  padding: 1.25rem;
+  border: 1px solid #cdd8de;
+  border-radius: 0.65rem;
+  color: #0b1f2a;
+}
+
+.panel h2, .result h3 {
+  margin: 0 0 1rem;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+.controls input, .controls button {
+  border: 1px solid #78919e;
+  border-radius: 0.35rem;
+  padding: 0.55rem 0.75rem;
+  font: inherit;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.controls button {
+  color: white;
+  background: #153d4b;
+  cursor: pointer;
+}
+
+.controls button:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.result {
+  border-top: 1px solid #cdd8de;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+}
+
+.meta dt {
+  font-weight: 600;
+}
+
+.meta dd {
+  margin: 0.2rem 0 0;
+}
+
+.result h4 {
+  margin-bottom: 0.3rem;
+}
+
+.result p {
+  margin-top: 0;
+  white-space: pre-line;
+}
+
+.error {
+  color: #9b2318;
+}

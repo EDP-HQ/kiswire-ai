@@ -68,7 +68,7 @@ export class DbService implements OnModuleDestroy {
     }
   }
 
-  async audit(transaction: sql.Transaction, userId: number, entity: string, id: number, action: string) {
+  async audit(transaction: sql.Transaction, userId: number, entity: string, id: number | string, action: string) {
     const entityId = String(id);
     await transaction.request().query`
       INSERT INTO dbo.audit_log (user_id, entity, entity_id, action)

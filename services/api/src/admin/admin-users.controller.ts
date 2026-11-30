@@ -1,10 +1,11 @@
 import {
-  BadRequestException, Body, Controller, Delete, ForbiddenException, Get,
+  BadRequestException, Body, Controller, Delete, Get,
   NotFoundException, Param, ParseIntPipe, Post, Put, Req, UseGuards,
 } from "@nestjs/common";
 import { IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min, ValidateIf } from "class-validator";
 import { AuthenticatedRequest, JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { DbService } from "../db/db.service";
+import { requireGlobalAdmin } from "./admin-access";
 
 class UserScopeDto {
   @IsOptional()
@@ -56,7 +57,7 @@ export class AdminUsersController {
 
   @Get()
   async list(@Req() request: AuthenticatedRequest) {
-    this.adminId(request);
+    requireGlobalAdmin(request);
     const result = await (await this.db.jarvis).request().query<[UserRow, RoleGrant & { userId: number }]>(`
       SELECT id, username, display_name, home_factory_id, home_division_id, is_active
       FROM dbo.users ORDER BY username;
@@ -77,7 +78,7 @@ export class AdminUsersController {
 
   @Put(":id/home")
   async setHome(@Req() request: AuthenticatedRequest, @Param("id", ParseIntPipe) id: number, @Body() body: UpdateHomeDto) {
-    const actor = this.adminId(request);
+    const actor = requireGlobalAdmin(request);
     await this.db.transaction(async (transaction) => {
       const result = await transaction.request().query`
         UPDATE dbo.users
@@ -94,7 +95,7 @@ export class AdminUsersController {
 
   @Post(":id/roles")
   async grant(@Req() request: AuthenticatedRequest, @Param("id", ParseIntPipe) id: number, @Body() body: GrantRoleDto) {
-    const actor = this.adminId(request);
+    const actor = requireGlobalAdmin(request);
     const factoryId = body.factoryId ?? null;
     const divisionId = body.divisionId ?? null;
     await this.db.transaction(async (transaction) => {
@@ -128,7 +129,7 @@ export class AdminUsersController {
     @Param("id", ParseIntPipe) id: number,
     @Param("roleRowId", ParseIntPipe) roleRowId: number,
   ) {
-    const actor = this.adminId(request);
+    const actor = requireGlobalAdmin(request);
     await this.db.transaction(async (transaction) => {
       const result = await transaction.request().query`
         DELETE FROM dbo.user_roles WHERE id = ${roleRowId} AND user_id = ${id}
@@ -137,15 +138,6 @@ export class AdminUsersController {
       await this.db.audit(transaction, actor, "user_role", id, "revoke");
     });
     return { ok: true };
-  }
-
-  private adminId(request: AuthenticatedRequest): number {
-    const user = request.user;
-    if (!user?.scopes.some((scope) => scope.role === "it_admin" &&
-        scope.divisionId === null && scope.factoryId === null)) {
-      throw new ForbiddenException();
-    }
-    return user.sub;
   }
 
   private rethrowScopeError(error: unknown): never {

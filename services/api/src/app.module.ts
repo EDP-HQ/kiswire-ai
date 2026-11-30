@@ -5,6 +5,7 @@ import { AuthModule } from "./auth/auth.module";
 import { WorkflowsModule } from "./workflows/workflows.module";
 import { AdminModule } from "./admin/admin.module";
 import { SqlRequestsModule } from "./sql-requests/sql-requests.module";
+import { ZammadModule } from "./zammad/zammad.module";
 import { AppController } from "./app.controller";
 import { resolve } from "node:path";
 
@@ -25,6 +26,7 @@ import { resolve } from "node:path";
     WorkflowsModule,
     AdminModule,
     SqlRequestsModule,
+    ZammadModule,
   ],
 
   controllers: [AppController],

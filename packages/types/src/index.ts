@@ -21,3 +21,14 @@ export interface WorkflowDefinition {
   transitions: { from: string; to: string; when?: string }[];
 }
 export type VersionStatus = "draft" | "pending_approval" | "published" | "superseded" | "rejected";
+
+export interface ZammadTicketSummary {
+  number: string;
+  title: string;
+  url: string;
+  state: string | null;
+  group: string | null;
+  owner: string | null;
+  request: string | null;
+  latestUpdate: string | null;
+}

@@ -1,4 +1,11 @@
 import { AppShell } from "@factory_ai/ui";
+import ZammadTicketLookup from "./ZammadTicketLookup";
+
 export default function Home() {
-  return <AppShell title="IT (All Divisions)"><h2>IT (All Divisions) Dashboard</h2><p>Port 4020. Intake form, dashboard and agent chat go here.</p></AppShell>;
+  return (
+    <AppShell title="IT (All Divisions)">
+      <h1>IT Dashboard</h1>
+      <ZammadTicketLookup />
+    </AppShell>
+  );
 }

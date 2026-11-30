@@ -67,9 +67,32 @@ checks the JARVIS database connection.
   token from login, that token expires after eight hours.
 - `/admin/users` lists users and role grants, updates home assignments, and
   grants or revokes roles. It requires a global `it_admin` grant.
+- `/admin/data` lists the SQL resources available to a global `it_admin`, including
+  the 15 AI tables. It exposes paginated reads, record lookup, and validated writes
+  for the fields listed in its catalog. See the [admin data API](services/api/src/admin/README.md).
 - `/workflows` supports scoped reads, drafts, approval submission, publication,
   rollback, and archival. When `SERVICE_TOKEN` is set in the API and OpenJarvis,
   OpenJarvis can use it to read published definitions via `GET /workflows/:id`.
+
+## Zammad ticket summaries
+
+Sign in to the IT app on port 4020 with a global `it_admin` account and use
+**Zammad ticket summary** on the dashboard. Enter the displayed ticket number,
+for example `6713452`. The result shows the original request, the latest distinct
+update when available, the ticket status, group and owner, and a link to Zammad.
+
+Set the following in the **NestJS server environment** or in
+`services/api/.env`, then restart the API:
+
+- `ZAMMAD_BASE_URL` is the HTTPS base URL of the helpdesk, without
+  `/api/v1` or a dashboard fragment.
+- `ZAMMAD_API_TOKEN` is an API access token from a dedicated Zammad account
+  with read access to the intended ticket groups. The helpdesk must allow token
+  authentication.
+
+The backend uses GET requests to Zammad to find an exact ticket-number match
+and read its article text. It extracts a concise summary locally, without
+downloading attachments or sending ticket text to an external AI service.
 
 ## OpenJarvis chat
 
