@@ -6,6 +6,9 @@ export interface Scope { role: RoleCode; divisionId: number | null; factoryId: n
 
 export interface Session {
   sub: number; username: string;
+  displayName: string;
+  groupId: string | null; userId: string | null;
+  divisionCode: string | null;
   divisionId: number | null; factoryId: number | null;
   roles: RoleCode[]; scopes: Scope[];
 }

@@ -1,6 +1,6 @@
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
-import { compare } from "bcryptjs";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { DbService } from "../db/db.service";
 import { SESSION_TTL_SECONDS } from "./auth.constants";
 
@@ -10,11 +10,14 @@ interface RoleScope {
   factoryId: number | null;
 }
 
-type Account = Pick<UserSession, "sub" | "username" | "divisionId" | "divisionCode" | "factoryId">;
+type Account = Omit<UserSession, "roles" | "scopes">;
 
 export interface UserSession {
   sub: number;
   username: string;
+  displayName: string;
+  groupId: string | null;
+  userId: string | null;
   divisionId: number | null;
   divisionCode: string | null;
   factoryId: number | null;
@@ -26,35 +29,49 @@ export interface UserSession {
 export class AuthService {
   constructor(private readonly db: DbService, private readonly jwt: JwtService) {}
 
-  async login(username: string, password: string) {
-    const loginName = username.trim();
-    if (!loginName || Buffer.byteLength(password) > 72) {
+  async login(groupId: string, userId: string, password: string) {
+    const loginGroup = groupId.trim();
+    const loginUser = userId.trim();
+    if (!loginGroup || !loginUser) {
       throw new UnauthorizedException("Invalid user or password");
     }
 
     const result = await (await this.db.ksb).request().query<{
-      username: string;
+      groupId: string;
+      userId: string;
       displayName: string | null;
-      hash: string | null;
+      password: string | null;
     }>`
-      SELECT RTRIM(USERID) AS username, RTRIM(USERNAME) AS displayName,
-             RTRIM([PASSWORD]) AS hash
-      FROM dbo.TBLZUSER
-      WHERE USERID = ${loginName} AND ISACTIVE = 1
+      SELECT RTRIM(GroupID) AS groupId, RTRIM(UserID) AS userId,
+             RTRIM(UserName) AS displayName, PWord AS password
+      FROM dbo.tblZUser
+      WHERE GroupID = ${loginGroup} AND UserID = ${loginUser} AND UseYN = 'Y'
     `;
     const credential = result.recordset[0];
-    if (!credential?.hash || !/^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(credential.hash) ||
-        !(await compare(password, credential.hash).catch(() => false))) {
+    const storedDigest = sha256(credential?.password ?? "");
+    const passwordMatches = timingSafeEqual(sha256(password), storedDigest);
+    if (!credential?.password || !passwordMatches) {
       throw new UnauthorizedException("Invalid user or password");
     }
 
-    const canonicalName = credential.username;
-    const displayName = (credential.displayName || canonicalName).slice(0, 200);
+    const identityKey = sha256(JSON.stringify([credential.groupId, credential.userId]));
+    const username = `ksb:${credential.groupId}:${credential.userId}:${identityKey.toString("hex")}`;
+    const displayName = credential.displayName || credential.userId;
     const accounts = await this.db.transaction((transaction) => transaction.request().query<{ id: number }>`
-      IF NOT EXISTS (SELECT 1 FROM dbo.users WITH (UPDLOCK, HOLDLOCK) WHERE username = ${canonicalName})
-        INSERT INTO dbo.users (username, display_name) VALUES (${canonicalName}, ${displayName});
+      SET NOCOUNT ON;
+      DECLARE @userId int;
+      SELECT @userId = jarvis_user_id FROM dbo.user_identities WITH (UPDLOCK, HOLDLOCK)
+      WHERE identity_key = ${identityKey};
 
-      SELECT id FROM dbo.users WHERE username = ${canonicalName};
+      IF @userId IS NULL
+      BEGIN
+        INSERT INTO dbo.users (username, display_name) VALUES (${username}, ${displayName});
+        SET @userId = CONVERT(int, SCOPE_IDENTITY());
+        INSERT INTO dbo.user_identities (identity_key, jarvis_user_id, group_id, user_id)
+        VALUES (${identityKey}, @userId, ${credential.groupId}, ${credential.userId});
+      END;
+
+      SELECT @userId AS id;
     `);
     const user = await this.getSession(accounts.recordset[0].id);
     return { accessToken: await this.jwt.signAsync(user, { expiresIn: SESSION_TTL_SECONDS }), user };
@@ -75,10 +92,12 @@ export class AuthService {
       scopeDivisionId: number | null;
       scopeFactoryId: number | null;
     }>`
-      SELECT u.id AS sub, u.username, u.home_factory_id AS factoryId,
+      SELECT u.id AS sub, u.username, u.display_name AS displayName,
+             ui.group_id AS groupId, ui.user_id AS userId, u.home_factory_id AS factoryId,
              u.home_division_id AS divisionId, d.code AS divisionCode,
              r.code AS role, ur.division_id AS scopeDivisionId, ur.factory_id AS scopeFactoryId
       FROM dbo.users u
+      LEFT JOIN dbo.user_identities ui ON ui.jarvis_user_id = u.id
       LEFT JOIN dbo.divisions d ON d.id = u.home_division_id
       LEFT JOIN dbo.user_roles ur ON ur.user_id = u.id
       LEFT JOIN dbo.roles r ON r.id = ur.role_id
@@ -86,16 +105,20 @@ export class AuthService {
     `;
     if (result.recordset.length === 0) throw new UnauthorizedException("Account disabled or missing");
 
-    const { sub, username, factoryId, divisionId, divisionCode } = result.recordset[0];
+    const { role, scopeDivisionId, scopeFactoryId, ...account } = result.recordset[0];
     const scopes = result.recordset.flatMap((row) => row.role ? [{
       role: row.role,
       divisionId: row.scopeDivisionId,
       factoryId: row.scopeFactoryId,
     }] : []);
     return {
-      sub, username, factoryId, divisionId, divisionCode,
+      ...account,
       scopes,
       roles: [...new Set(scopes.map((scope) => scope.role))],
     };
   }
+}
+
+function sha256(value: string): Buffer {
+  return createHash("sha256").update(value, "utf8").digest();
 }

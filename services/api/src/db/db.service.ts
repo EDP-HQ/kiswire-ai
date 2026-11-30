@@ -19,7 +19,7 @@ export class DbService implements OnModuleDestroy {
   }
 
   get ksb(): Promise<sql.ConnectionPool> {
-    return this.getCentralPool("KSB", "KSB");
+    return this.getCentralPool("KSB", "ksbcimdb");
   }
 
   private getCentralPool(prefix: string, database: string): Promise<sql.ConnectionPool> {

@@ -26,28 +26,40 @@
 For a fresh setup, copy `.env.example` to `.env` in the repository root.
 NestJS also reads root `.env.local` for settings missing from `.env` files.
 Set a random `JWT_SECRET` for NestJS, the `JARVIS_*` variables for the control
-database, and the `KSB_*` variables for the read-only KSB login connection.
-The Next.js apps use
-`API_INTERNAL_URL` to reach NestJS when it differs from the default
+database, and the `KSB_*` variables for the read-only `ksbcimdb` connection.
+The Next.js apps use `API_INTERNAL_URL` to reach NestJS when it differs from the default
 `http://localhost:9000`. Supply it in the apps' environment at deployment.
 
-The API uses the schema in [db/jarvis_db_basic.sql](db/jarvis_db_basic.sql).
-For a fresh installation, create an empty `JARVIS_DB` and run that script first.
-Then run [the workflow status migration](db/migrations/001_workflow_pending_approval.sql).
-For an existing installation of the basic schema, apply only the migration.
+For a fresh installation, create an empty `JARVIS_DB` and run
+[db/jarvis_db.sql](db/jarvis_db.sql) as one batch. It includes both migrations below.
+
+For an existing installation, apply only pending migrations in order. The
+[workflow status migration](db/migrations/001_workflow_pending_approval.sql)
+updates workflow states, and the
+[user identity migration](db/migrations/002_user_identities.sql)
+creates the global `dbo.user_identities` table or renames the existing
+`dbo.ksb_user_identities` table in place, preserving its mappings. Apply it
+before starting the updated API.
 
 Run `pnpm dev:api`. `GET /` reports whether the process is running, and `GET /health`
 checks the JARVIS database connection.
 
-- `POST /auth/login` accepts JSON with `username` and `password`. It expects
-  `USERID`, `USERNAME`, `PASSWORD`, and `ISACTIVE` in `KSB.dbo.TBLZUSER`,
-  with passwords stored as bcrypt hashes. The verified KSB user ID is the
-  username in JARVIS. First login creates a profile without role grants.
-  Provision the first active `it_admin` with a database grant whose factory
-  and division are both `NULL`.
+- `POST /auth/login` accepts JSON with `groupId`, `userId`, and `password`.
+  NestJS reads `ksbcimdb.dbo.tblZUser` by `GroupID` and `UserID`, requires
+  `UseYN = 'Y'`, and compares the submitted password exactly with the legacy
+  `PWord` value. Grant the KSB connection account read access to the required
+  columns. NestJS keeps passwords out of JARVIS profiles, session tokens, and
+  agent logs.
+- On first login, each `GroupID` and `UserID` pair gets its own JARVIS
+  profile without role grants. Existing JARVIS accounts and their grants
+  stay attached to those accounts. An administrator can grant roles to
+  verified KSB profiles using their JARVIS user IDs. A global `it_admin`
+  grant has both factory and division set to `NULL`.
 - NestJS issues an eight-hour HttpOnly session cookie. Browser login proxies
   the cookie through the login app. The division apps check the session against
   NestJS at `GET /auth/me`, which loads current account and role information.
+  Next.js code can use the session's `sub` (JARVIS ID), `groupId`, `userId`,
+  and `displayName` to identify a signed-in KSB user.
   The login and division apps must share a hostname to share the cookie across
   ports. Production cookies require HTTPS by default.
 - `POST /auth/logout` with JSON clears the browser cookie. The login app exposes
@@ -58,3 +70,12 @@ checks the JARVIS database connection.
 - `/workflows` supports scoped reads, drafts, approval submission, publication,
   rollback, and archival. When `SERVICE_TOKEN` is set in the API and OpenJarvis,
   OpenJarvis can use it to read published definitions via `GET /workflows/:id`.
+
+## OpenJarvis chat
+
+`POST /chat` accepts `division` and `message` with the signed-in user's
+bearer token. OpenJarvis validates the token through NestJS at `/auth/me`.
+It passes the verified session to the selected agent and logs the agent name,
+JARVIS user ID, KSB group ID, and KSB user ID for each authenticated request.
+The example agents still need a chat implementation before they can return
+replies.

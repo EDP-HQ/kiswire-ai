@@ -22,12 +22,17 @@ interface AuthResponse {
 class LoginDto {
   @IsString()
   @IsNotEmpty()
-  @MaxLength(100)
-  username: string;
+  @MaxLength(2)
+  groupId: string;
 
   @IsString()
   @IsNotEmpty()
-  @MaxLength(256)
+  @MaxLength(20)
+  userId: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(20)
   password: string;
 }
 
@@ -44,7 +49,7 @@ export class AuthController {
     @Res({ passthrough: true }) response: AuthResponse,
   ) {
     this.requireJson(contentType);
-    const result = await this.auth.login(body.username, body.password);
+    const result = await this.auth.login(body.groupId, body.userId, body.password);
     response.cookie(SESSION_COOKIE, result.accessToken, {
       ...this.cookieOptions(),
       maxAge: SESSION_TTL_SECONDS * 1000,
