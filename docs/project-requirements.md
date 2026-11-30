@@ -64,6 +64,50 @@ The API enforces permissions using the user's current profile, home assignment, 
 
 Enforce gates in NestJS using the actor's current permissions, the target scope, and the stored state. A publication request for a draft that has yet to be submitted, or from an actor outside the required approval scope, must leave the current published version intact. See the [workflow service](../services/api/src/workflows/workflows.service.ts) and [collection request notes](../services/api/src/sql-requests/README.md).
 
+#### Workflow approval flow
+
+The diagram shows the implemented workflow path. Submission and publication run in separate database transactions. Each state change commits with its audit entry.
+
+```mermaid
+flowchart TD
+    start["Editor submits a draft"] --> submitGate{"Draft state and scoped edit permission?"}
+    submitGate -->|No| rejected["Reject request. No change or audit entry."]
+    submitGate -->|Yes| pending["Set version to pending approval"]
+    pending --> submitAudit["Insert submit entry in the audit log"]
+    submitAudit -->|Success| submitCommit["Commit pending state and audit entry together"]
+    submitAudit -->|Failure| rollback["Roll back the transaction"]
+    submitCommit --> review["Approver reviews the version and requests publication"]
+    review --> publishGate{"Pending approval or approved, with scoped publish permission?"}
+    publishGate -->|No| rejected
+    publishGate -->|Yes| publish["Set version as current and record the approver"]
+    publish --> publishAudit["Insert publish entry in the audit log"]
+    publishAudit -->|Success| publishCommit["Commit publication and audit entry together"]
+    publishAudit -->|Failure| rollback
+    publishCommit --> visible["Published version is available to authorized readers"]
+```
+
+#### IT collection request flow (planned)
+
+Both approvals must cover the same requested change. NestJS executes the change only after both approvals are recorded. Each audit entry uses the same request ID.
+
+```mermaid
+flowchart TD
+    request["Requester submits the proposed factory database change"] --> submitAudit["Save the request and write the submission audit entry"]
+    submitAudit --> division["Division approver reviews the requested change"]
+    submitAudit --> it["IT reviews the requested change"]
+    division --> divisionAudit["Save the division decision and write its audit entry"]
+    it --> itAudit["Save the IT decision and write its audit entry"]
+    divisionAudit --> gate{"Are both approvals recorded for this exact change?"}
+    itAudit --> gate
+    gate -->|Approval pending| wait["Wait for the remaining decision"]
+    gate -->|Either rejects| stop["Stop. No database change."]
+    gate -->|Both approve| execute["NestJS runs the allow-listed, parameterized change on the target factory database"]
+    execute -->|Outcome confirmed| resultAudit["Write the execution result to the JARVIS audit log"]
+    execute -->|Outcome uncertain| reconcile["Check the durable execution reference before any retry"]
+    resultAudit -->|Audit write fails| reconcile
+    reconcile -->|Outcome confirmed| resultAudit
+```
+
 ### Audit log
 
 - **Record the actor, target, action, and time.** The current writer stores the acting JARVIS user ID, entity type, entity ID, and action in `JARVIS_DB.dbo.audit_log`. The database supplies the UTC timestamp. For workflow actions, the entity ID is the workflow ID. Version-level approval information is stored in workflow history.
@@ -75,7 +119,7 @@ The schema supports optional `factory_id`, `division_id`, and `detail` fields. T
 
 ## Data, deployment, and operations
 
-- Use the KSB database as the read-only source for authentication and `JARVIS_DB` for profiles, identity mappings, factories, divisions, grants, workflow definitions and versions, and audit events. Keep passwords out of JARVIS profiles, session tokens, and agent logs.
+- Use the factory_ai database as the read-only source for authentication and `JARVIS_DB` for profiles, identity mappings, factories, divisions, grants, workflow definitions and versions, and audit events. Keep passwords out of JARVIS profiles, session tokens, and agent logs.
 - For a fresh installation, initialize an empty `JARVIS_DB` with the main schema. For an existing installation, apply pending migrations in order before starting the updated API. Verify that existing identity mappings and role grants are preserved.
 - Configure database credentials, the JWT signing secret, and any service token through environment settings. Host the login and division apps on the same hostname for the shared cookie and use HTTPS for production cookies. Configure the internal API address where it differs from the local default.
 - Check the NestJS process with `GET /` and the JARVIS database connection with `GET /health`. OpenJarvis exposes its own `GET /health`.
@@ -92,6 +136,139 @@ See the [setup guide](../README.md), [database schema](../db/jarvis_db.sql), and
 | Complete a representative workflow | An editor creates and submits a draft, an authorized approver publishes it, and users in the intended scope can read the published definition. The workflow history and audit log reflect the changes. |
 | Attempt to bypass the workflow approval gate | An attempt to publish an unsubmitted draft or publish without the required scoped role is rejected. The current published version remains the same. |
 | Verify audit records for successful changes | Submission, publication, and role changes produce audit entries with the acting user, target, action, and UTC timestamp. Workflow history identifies the published version and approver. |
+
+## API testing
+
+Use a test `JARVIS_DB` and two KSB test accounts in the same test division. Give one account `division_editor` without publish permission and the other `division_approver` with permission to publish in that scope. The example creates a division-wide workflow, so use grants that cover a workflow without a factory assignment. The test creates persistent workflow and audit records.
+
+### Start the API and sign in
+
+Follow the [API setup guide](../README.md#nestjs-api) to configure the test databases. Run `pnpm dev:api` from the repository root. In a second PowerShell window, run the following. Adjust the port if the test API uses a different `API_PORT`. The root endpoint should report `running` and the health endpoint should report `databaseStatus: connected`.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$api = 'http://localhost:9000'
+
+Invoke-RestMethod "$api/"
+Invoke-RestMethod "$api/health"
+
+function Get-ApiHeaders {
+    param([string]$AccountLabel)
+
+    $groupId = Read-Host "$AccountLabel KSB group ID"
+    $userId = Read-Host "$AccountLabel KSB user ID"
+    $password = Read-Host "$AccountLabel KSB password" -AsSecureString
+    $credential = [pscredential]::new($userId, $password)
+
+    $body = @{
+        groupId  = $groupId
+        userId   = $userId
+        password = $credential.GetNetworkCredential().Password
+    } | ConvertTo-Json
+
+    $login = Invoke-RestMethod "$api/auth/login" -Method Post `
+        -ContentType 'application/json' -Body $body
+    @{ Authorization = "Bearer $($login.accessToken)" }
+}
+
+$editor = Get-ApiHeaders -AccountLabel 'Editor'
+$approver = Get-ApiHeaders -AccountLabel 'Approver'
+$editorSession = Invoke-RestMethod "$api/auth/me" -Headers $editor
+$approverSession = Invoke-RestMethod "$api/auth/me" -Headers $approver
+
+$editorSession | Select-Object sub, divisionId, roles
+$approverSession | Select-Object sub, divisionId, roles
+```
+
+Check that the accounts have distinct JARVIS user IDs (`sub`) and the required roles. A first sign-in creates a JARVIS profile without role grants.
+
+### Exercise the approval gate
+
+Run this block in the same window. It creates a fresh draft, tests both rejection paths, and then publishes with the approver. It stops if the HTTP status or workflow state differs from the expected result.
+
+```powershell
+function Assert-PublishRejected {
+    param(
+        [string]$Uri,
+        [hashtable]$Headers,
+        [int]$ExpectedStatus
+    )
+
+    try {
+        Invoke-RestMethod $Uri -Method Post -Headers $Headers | Out-Null
+    } catch {
+        if ($_.Exception.Response -and
+            [int]$_.Exception.Response.StatusCode -eq $ExpectedStatus) {
+            Write-Output "Received expected HTTP $ExpectedStatus"
+            return
+        }
+        throw
+    }
+    throw "Expected HTTP $ExpectedStatus, but publication succeeded"
+}
+
+$body = @{
+    code       = 'API-TEST-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+    name       = 'API approval test'
+    divisionId = [int]$editorSession.divisionId
+    definition = @{ steps = @() }
+} | ConvertTo-Json -Depth 5
+
+$workflow = Invoke-RestMethod "$api/workflows" -Method Post -Headers $editor `
+    -ContentType 'application/json' -Body $body
+$workflowUrl = "$api/workflows/$($workflow.id)"
+$versionUrl = "$workflowUrl/versions/$($workflow.version_no)"
+
+# Even an authorized approver must wait for submission.
+Assert-PublishRejected -Uri "$versionUrl/publish" -Headers $approver -ExpectedStatus 409
+$draft = Invoke-RestMethod $versionUrl -Headers $approver
+if ($draft.status -ne 'draft') { throw 'Expected the version to remain a draft' }
+
+Invoke-RestMethod "$versionUrl/submit" -Method Post -Headers $editor
+
+# A submitted draft still requires an authorized approver.
+Assert-PublishRejected -Uri "$versionUrl/publish" -Headers $editor -ExpectedStatus 403
+$pending = Invoke-RestMethod $versionUrl -Headers $approver
+$beforePublish = Invoke-RestMethod $workflowUrl -Headers $approver
+if ($pending.status -ne 'pending_approval' -or $null -ne $beforePublish.current_version) {
+    throw 'Expected a pending version with no current published version'
+}
+
+Invoke-RestMethod "$versionUrl/publish" -Method Post -Headers $approver
+$published = Invoke-RestMethod $workflowUrl -Headers $editor
+if ($published.current_version -ne $workflow.version_no -or $null -eq $published.definition) {
+    throw 'Expected the published definition to be visible to the editor'
+}
+$versions = Invoke-RestMethod "$workflowUrl/versions" -Headers $approver
+$versions | Select-Object version_no, status, approved_by, approved_at, published_at
+Write-Output "Workflow ID for the audit query is $($workflow.id)"
+```
+
+The version history should show `published`, `approved_by` equal to the approver's `sub`, and populated approval and publication timestamps.
+
+### Verify the audit log
+
+Connect to the test `JARVIS_DB` in a SQL Server client with read access. Replace `123` with the workflow ID printed by the test, then run this query.
+
+```sql
+DECLARE @WorkflowId int = 123;
+
+SELECT id, user_id, entity, entity_id, action, created_at
+FROM dbo.audit_log
+WHERE entity = N'workflow'
+  AND entity_id = CONVERT(nvarchar(50), @WorkflowId)
+ORDER BY id;
+```
+
+Expect exactly three entries in order for this fresh workflow. The two rejected publication attempts produce no change entries.
+
+| Action | Expected actor |
+| --- | --- |
+| `create` | Editor's JARVIS user ID |
+| `submit` | Editor's JARVIS user ID |
+| `publish` | Approver's JARVIS user ID |
+
+Check that `entity_id` matches the workflow ID and that `created_at` records each event in UTC. These steps exercise the workflow API. The [planned IT collection request flow](#it-collection-request-flow-planned) has no implemented endpoints.
 
 ## Decisions to confirm
 
