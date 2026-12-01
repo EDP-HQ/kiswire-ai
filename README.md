@@ -25,10 +25,15 @@
 
 For a fresh setup, copy `.env.example` to `.env` in the repository root.
 NestJS also reads root `.env.local` for settings missing from `.env` files.
+services/api/.env.example
+
 Set a random `JWT_SECRET` for NestJS, the `JARVIS_*` variables for the control
-database, and the `KSB_*` variables for the read-only `ksbcimdb` connection.
+database, and the `FACTORY_*` variables for the read-only connection.
+
 The Next.js apps use `API_INTERNAL_URL` to reach NestJS when it differs from the default
-`http://localhost:9000`. Supply it in the apps' environment at deployment.
+`http://localhost:9000`. 
+
+Supply it in the apps' environment at deployment.
 
 For a fresh installation, create an empty `JARVIS_DB` and run
 [db/jarvis_db.sql](db/jarvis_db.sql) as one batch. It includes both migrations below.
@@ -53,7 +58,7 @@ checks the JARVIS database connection.
 - On first login, each `GroupID` and `UserID` pair gets its own JARVIS
   profile without role grants. Existing JARVIS accounts and their grants
   stay attached to those accounts. An administrator can grant roles to
-  verified KSB profiles using their JARVIS user IDs. A global `it_admin`
+  verified Factory profiles using their JARVIS user IDs. A global `it_admin`
   grant has both factory and division set to `NULL`.
 - NestJS issues an eight-hour HttpOnly session cookie. Browser login proxies
   the cookie through the login app. The division apps check the session against
@@ -94,11 +99,33 @@ The backend uses GET requests to Zammad to find an exact ticket-number match
 and read its article text. It extracts a concise summary locally, without
 downloading attachments or sending ticket text to an external AI service.
 
+## Factory Inbox
+
+  Open **Factory Inbox** from the IT dashboard. It lists the latest 25 Inbox
+messages and opens a plain-text preview without marking mail as read. The
+integration fetches message text without downloading attachment parts or
+loading remote images.
+
+Configure these values in the NestJS service environment or in the ignored
+`services/api/.env` file, then restart the API:
+
+- `FACTORY_MAIL_IMAP_HOST` and `FACTORY_MAIL_IMAP_PORT` default to
+  `mail.kiswiresea.com` and `993`. Use the mail administrator's TLS IMAP
+  hostname and port if they differ. The server certificate must validate.
+- `FACTORY_MAIL_USERNAME` and `FACTORY_MAIL_PASSWORD` are the authorized
+  mailbox's IMAP credentials. Use the complete mailbox address as the username.
+- `FACTORY_MAIL_JARVIS_USER_ID` is the numeric JARVIS user ID (`sub` in
+  `GET /auth/me`) of the one signed-in account allowed to read this mailbox.
+
+The NestJS host needs network access to the IMAP listener, and IMAP must be
+enabled for the selected mailbox. On Windows, check connectivity from that
+host with `Test-NetConnection mail.factory.com -Port 993`.
+
 ## OpenJarvis chat
 
 `POST /chat` accepts `division` and `message` with the signed-in user's
 bearer token. OpenJarvis validates the token through NestJS at `/auth/me`.
 It passes the verified session to the selected agent and logs the agent name,
-JARVIS user ID, KSB group ID, and KSB user ID for each authenticated request.
+JARVIS user ID, group ID, and user ID for each authenticated request.
 The example agents still need a chat implementation before they can return
 replies.

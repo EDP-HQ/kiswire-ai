@@ -32,3 +32,21 @@ export interface ZammadTicketSummary {
   request: string | null;
   latestUpdate: string | null;
 }
+
+export interface FactoryMailItem {
+  uid: number;
+  subject: string;
+  sender: string | null;
+  receivedAt: string | null;
+  unread: boolean;
+}
+
+export interface FactoryInbox {
+  uidValidity: string;
+  messages: FactoryMailItem[];
+}
+
+export interface FactoryMailMessage extends FactoryMailItem {
+  body: string | null;
+  truncated: boolean;
+}

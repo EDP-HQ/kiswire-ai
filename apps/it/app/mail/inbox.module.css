@@ -1,0 +1,97 @@
+.inbox {
+  max-width: 76rem;
+  color: #0b1f2a;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+  margin-bottom: 1rem;
+}
+
+.toolbar button {
+  padding: 0.5rem 0.85rem;
+  border: 1px solid #153d4b;
+  border-radius: 0.35rem;
+  background: #153d4b;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.messages, .preview {
+  margin: 0;
+  padding: 0;
+  border: 1px solid #cdd8de;
+  border-radius: 0.55rem;
+  overflow-wrap: anywhere;
+}
+
+.messages {
+  list-style: none;
+}
+
+.messages li + li {
+  border-top: 1px solid #cdd8de;
+}
+
+.messageButton {
+  display: grid;
+  gap: 0.2rem;
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.messageButton span {
+  font-size: 0.9rem;
+  color: #415a67;
+}
+
+.messageButton:hover, .messageButton[aria-pressed="true"] {
+  background: #eaf3f6;
+}
+
+.messageButton:disabled, .toolbar button:disabled {
+  cursor: wait;
+}
+
+.preview {
+  padding: 1rem;
+}
+
+.preview h2 {
+  margin-top: 0;
+}
+
+.body {
+  white-space: pre-wrap;
+}
+
+.error {
+  color: #9b2318;
+}
+
+@media (max-width: 48rem) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+
+  .preview {
+    grid-row: 1;
+  }
+}

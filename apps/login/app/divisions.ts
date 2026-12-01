@@ -21,6 +21,10 @@ export function loginDestination(value: string | null, currentUrl: string): stri
   try {
     const destination = new URL(value, current.origin);
     const validPort = destination.port === current.port || Object.values(divisionPorts).includes(destination.port);
+    const path = destination.pathname.replace(/\/+$/, "");
+    if (destination.origin === current.origin && ["", "/login", "/login/test"].includes(path)) {
+      return undefined;
+    }
     if (validPort && destination.protocol === current.protocol && destination.hostname === current.hostname &&
         !destination.username && !destination.password) {
       return destination.href;
