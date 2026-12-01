@@ -124,8 +124,39 @@ host with `Test-NetConnection mail.factory.com -Port 993`.
 ## OpenJarvis chat
 
 `POST /chat` accepts `division` and `message` with the signed-in user's
-bearer token. OpenJarvis validates the token through NestJS at `/auth/me`.
+bearer token. OpenJarvis validates the token through NestJS.
 It passes the verified session to the selected agent and logs the agent name,
 JARVIS user ID, group ID, and user ID for each authenticated request.
-The example agents still need a chat implementation before they can return
-replies.
+The agent sends its instructions and the user's message to Ollama for a
+single-turn text reply. The session stays in OpenJarvis.
+
+Select the TypeScript prompts with `division` set to `CODE`, `OPS`, or
+`SYSTEM`. For these agents, NestJS verifies the session and supplies the
+selected prompt from `services/api/src/system_prompt.ts`. The Ops prompt
+includes the BW Stock Report Adjustment workflow and can summarize a
+completed request for review.
+
+Start Ollama on the same machine as OpenJarvis and make the default model
+available with `ollama pull qwen3:4b`. Start NestJS with `pnpm dev:api` and
+OpenJarvis with `pnpm dev:ai` in separate terminals. Install the OpenJarvis
+Python dependencies from `services/openjarvis/requirements.txt` and activate
+your Python environment before running `pnpm dev:ai`.
+
+OpenJarvis defaults to `OLLAMA_BASE_URL=http://127.0.0.1:11434` and
+`OLLAMA_MODEL=qwen3:4b`. To override them, set those variables in the
+OpenJarvis process environment before starting it.
+
+Send an authenticated `POST http://127.0.0.1:8000/chat` with the JSON body
+`{"division":"GENERAL","message":"Say hello in one sentence."}`. The response
+contains `agent` and `reply`.
+
+To try the adjustment workflow, send this body with the same bearer token.
+Because chat is single-turn, include all request details together when asking
+for a complete request summary.
+
+```json
+{
+  "division": "OPS",
+  "message": "Help me prepare a BW Stock Report Adjustment request. What details do you need?"
+}
+```

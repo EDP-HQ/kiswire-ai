@@ -1,0 +1,180 @@
+.page {
+  max-width: 880px;
+  margin: 0 auto 2rem;
+  color: #142b36;
+}
+
+.page h1 {
+  margin: 1rem 0 0.5rem;
+  font-size: clamp(1.65rem, 5vw, 2.3rem);
+  line-height: 1.2;
+}
+
+.page h2 {
+  margin: 0 0 1rem;
+  font-size: 1.2rem;
+}
+
+.breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  color: #495e69;
+  font-size: 0.9rem;
+}
+
+.breadcrumbs a {
+  color: #076355;
+}
+
+.intro,
+.hint {
+  color: #495e69;
+  line-height: 1.5;
+}
+
+.intro {
+  margin: 0 0 1.5rem;
+}
+
+.hint {
+  margin: 0 0 1rem;
+}
+
+.fields + .hint {
+  margin: 0.85rem 0 0;
+}
+
+.form,
+.fields {
+  display: grid;
+  gap: 1rem;
+}
+
+.fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+}
+
+.panel {
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid #cedbe0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.page > .panel {
+  margin-top: 1.5rem;
+}
+
+.workflowLink {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #b6d7ce;
+  border-radius: 8px;
+  background: #f2f9f7;
+  color: #076355;
+  text-decoration: none;
+}
+
+.workflowLink:hover strong {
+  text-decoration: underline;
+}
+
+.workflowLink span {
+  color: #495e69;
+}
+
+.line {
+  min-inline-size: 0;
+  margin: 0 0 1rem;
+  padding: 1rem;
+  border: 1px solid #cedbe0;
+  border-radius: 8px;
+  background: #f7fafb;
+}
+
+.line legend {
+  padding: 0 0.4rem;
+  font-weight: 650;
+}
+
+.page label {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+  min-width: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.wideField {
+  grid-column: 1 / -1;
+}
+
+.required {
+  color: #a12630;
+}
+
+.page :is(input, textarea, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.65rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #889da8;
+  border-radius: 6px;
+  background: #fff;
+  color: #142b36;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.page textarea {
+  resize: vertical;
+}
+
+.page button {
+  justify-self: start;
+  min-height: 2.65rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid #076355;
+  border-radius: 6px;
+  background: #fff;
+  color: #076355;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.page button:hover {
+  background: #edf6f3;
+}
+
+.page button.primary {
+  background: #076355;
+  color: #fff;
+}
+
+.page button.primary:hover {
+  background: #034e43;
+}
+
+.page button.remove {
+  margin-top: 0.75rem;
+}
+
+.page :is(a, button, input, textarea, select):focus-visible {
+  outline: 2px solid #076355;
+  outline-offset: 2px;
+}
+
+.summary {
+  margin: 0;
+  font: inherit;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -23,7 +23,7 @@ The repository uses pnpm workspaces and Turborepo. See the [root README](../READ
 
 - **Sign-in and access.** The NestJS API checks KSB credentials through a read-only connection to `ksbcimdb`. Each KSB group ID and user ID pair maps to a JARVIS profile. A first sign-in creates a profile without role grants. IT administrators assign roles and home divisions or factories through the admin API.
 - **Workflow management.** The NestJS API supports scoped reads, draft versions, submission for approval, publication, rollback, and archival. Access depends on the user's role and the workflow's division or factory scope. The division workflow screens and IT administration screens are currently placeholders.
-- **AI chat.** OpenJarvis validates the user's bearer token through the NestJS API and passes the verified session to the selected agent. The registered agents still need reply handlers.
+- **AI chat.** OpenJarvis validates the user's bearer token through the NestJS API and passes the verified session to the selected agent. The agent uses local Ollama for single-turn text replies.
 - **Collection requests.** The planned IT process covers approval and auditing of data changes across factory databases. The IT page and NestJS module are placeholders. See the [collection request notes](../services/api/src/sql-requests/README.md).
 
 ## Proposed pilot

@@ -1,11 +1,13 @@
 import {
-  Body, Controller, Get, Header, Headers, HttpCode, Post, Req, Res, UnsupportedMediaTypeException, UseGuards,
+  Body, Controller, Get, Header, Headers, HttpCode, NotFoundException, Param, Post, Req, Res,
+  UnsupportedMediaTypeException, UseGuards,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { IsNotEmpty, IsString, MaxLength } from "class-validator";
 import { SESSION_COOKIE, SESSION_TTL_SECONDS } from "./auth.constants";
 import { AuthService } from "./auth.service";
 import { AuthenticatedRequest, JwtAuthGuard } from "./jwt-auth.guard";
+import { SYSTEM_PROMPTS, type SystemPromptAgent } from "../system_prompt";
 
 interface SessionCookieOptions {
   httpOnly: boolean;
@@ -62,6 +64,17 @@ export class AuthController {
   @Header("Cache-Control", "no-store")
   me(@Req() request: AuthenticatedRequest) {
     return request.user;
+  }
+
+  @Get("agent-session/:agent")
+  @UseGuards(JwtAuthGuard)
+  @Header("Cache-Control", "no-store")
+  agentSession(@Req() request: AuthenticatedRequest, @Param("agent") agent: string) {
+    if (!Object.hasOwn(SYSTEM_PROMPTS, agent)) {
+      throw new NotFoundException("Unknown agent prompt");
+    }
+
+    return { session: request.user, systemPrompt: SYSTEM_PROMPTS[agent as SystemPromptAgent] };
   }
 
   @Post("logout")

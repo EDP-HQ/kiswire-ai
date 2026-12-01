@@ -1,4 +1,11 @@
 import { AppShell } from "@factory_ai/ui";
+import Link from "next/link";
+
 export default function Home() {
-  return <AppShell title="Production"><h2>Production Dashboard</h2><p>Port 4003. Intake form, dashboard and agent chat go here.</p></AppShell>;
+  return (
+    <AppShell title="Production">
+      <h1>Production Dashboard</h1>
+      <Link href="/workflows">Production Workflows</Link>
+    </AppShell>
+  );
 }

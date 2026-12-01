@@ -49,7 +49,7 @@ The API enforces permissions using the user's current profile, home assignment, 
 - **AI-02** — Return an agent reply once a reply handler is available. The project memo proposes validating replies in a separate milestone. The handlers, supported use cases, and acceptable outputs still need to be defined for that milestone.
 - **SQL-01** — For the planned IT collection request feature, capture requests to add, change, or delete data across the five factory databases. Require division approver and IT approval before executing the change through NestJS. Use allow-listed, parameterized statements, record execution in the audit log, and use read-only accounts for read-only views on other SQL Servers.
 
-**Current state.** OpenJarvis session verification and agent routing are implemented. The registered agents do not yet return replies. The collection requests page and API module are placeholders. See the [OpenJarvis service](../services/openjarvis/main.py) and [collection request notes](../services/api/src/sql-requests/README.md).
+**Current state.** OpenJarvis verifies sessions, routes requests to registered agents, and returns single-turn text replies from local Ollama. The collection requests page and API module are placeholders. See the [OpenJarvis service](../services/openjarvis/main.py) and [collection request notes](../services/api/src/sql-requests/README.md).
 
 ## Approval gate and audit log pattern
 
