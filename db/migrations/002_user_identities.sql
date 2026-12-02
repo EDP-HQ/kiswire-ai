@@ -1,7 +1,7 @@
 USE JARVIS_DB;
 SET XACT_ABORT ON;
 
-IF OBJECT_ID(N'dbo.ksb_user_identities', N'U') IS NOT NULL
+IF OBJECT_ID(N'dbo.user_identities', N'U') IS NOT NULL
 BEGIN
     IF OBJECT_ID(N'dbo.user_identities', N'U') IS NOT NULL
     BEGIN

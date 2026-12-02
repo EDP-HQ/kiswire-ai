@@ -82,7 +82,7 @@ checks the JARVIS database connection.
 ## Zammad ticket summaries
 
 Sign in to the IT app on port 4020 with a global `it_admin` account and use
-**Zammad ticket summary** on the dashboard. Enter the displayed ticket number,
+the **Zammad ticket summary** link on the dashboard. Enter the displayed ticket number,
 for example `6713452`. The result shows the original request, the latest distinct
 update when available, the ticket status, group and owner, and a link to Zammad.
 
@@ -123,6 +123,27 @@ host with `Test-NetConnection mail.factory.com -Port 993`.
 
 ## OpenJarvis chat
 
+See the [OpenJarvis module structure](services/openjarvis/README.md) for the
+Python packages used to plan discovery, collection, Knowledge and scheduling.
+
+The shared status strip shows JARVIS server status and agent activity to
+users with a global `it_admin` grant. NestJS and OpenJarvis check this grant for status reads and new event streams. NestJS
+reads OpenJarvis at `OPENJARVIS_INTERNAL_URL` (default
+`http://127.0.0.1:8000`). The status response reports service and model
+availability, agent names, and whether each agent is handling a request.
+The strip receives activity changes over server-sent events and falls back
+to periodic status checks if the stream disconnects.
+Agent activity reflects the OpenJarvis process serving the status request.
+Long-lived status streams reconnect to recheck access.
+
+The signed-in **Ask JARVIS** composer accepts a question, a web reference,
+and up to four attachments of 4 MB each. It extracts text from PDF, DOCX,
+XLS/XLSX and supported text files. Legacy DOC requires `antiword` on the
+OpenJarvis host. Images and camera captures require a locally installed
+Ollama vision model selected with `OLLAMA_VISION_MODEL` in the OpenJarvis
+process environment. Web links are passed as references. The composer
+does not fetch web pages.
+
 `POST /chat` accepts `division` and `message` with the signed-in user's
 bearer token. OpenJarvis validates the token through NestJS.
 It passes the verified session to the selected agent and logs the agent name,
@@ -137,13 +158,13 @@ includes the BW Stock Report Adjustment workflow and can summarize a
 completed request for review.
 
 Start Ollama on the same machine as OpenJarvis and make the default model
-available with `ollama pull qwen3:4b`. Start NestJS with `pnpm dev:api` and
+available with `ollama pull qwen3:4b-instruct`. Start NestJS with `pnpm dev:api` and
 OpenJarvis with `pnpm dev:ai` in separate terminals. Install the OpenJarvis
 Python dependencies from `services/openjarvis/requirements.txt` and activate
 your Python environment before running `pnpm dev:ai`.
 
 OpenJarvis defaults to `OLLAMA_BASE_URL=http://127.0.0.1:11434` and
-`OLLAMA_MODEL=qwen3:4b`. To override them, set those variables in the
+`OLLAMA_MODEL=qwen3:4b-instruct`. To override them, set those variables in the
 OpenJarvis process environment before starting it.
 
 Send an authenticated `POST http://127.0.0.1:8000/chat` with the JSON body
@@ -157,6 +178,6 @@ for a complete request summary.
 ```json
 {
   "division": "OPS",
-  "message": "Help me prepare a BW Stock Report Adjustment request. What details do you need?"
+  "message": "Help me prepare a Stock Report Adjustment request. What details do you need?"
 }
 ```

@@ -8,6 +8,8 @@ import { SqlRequestsModule } from "./sql-requests/sql-requests.module";
 import { ZammadModule } from "./zammad/zammad.module";
 import { MailModule } from "./mail/mail.module";
 import { AppController } from "./app.controller";
+import { HubChatController } from "./hub-chat.controller";
+import { CollectionModule } from "./collection/collection.module";
 import { resolve } from "node:path";
 
 @Module({
@@ -29,8 +31,9 @@ import { resolve } from "node:path";
     SqlRequestsModule,
     ZammadModule,
     MailModule,
+    CollectionModule,
   ],
 
-  controllers: [AppController],
+  controllers: [AppController, HubChatController],
 })
 export class AppModule {}

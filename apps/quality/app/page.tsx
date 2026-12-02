@@ -1,4 +1,13 @@
-import { AppShell } from "@factory_ai/ui";
+import { AppShell, ModuleLinks } from "@factory_ai/ui";
+import Link from "next/link";
+
 export default function Home() {
-  return <AppShell title="Quality"><h2>Quality Dashboard</h2><p>Port 4004. Intake form, dashboard and agent chat go here.</p></AppShell>;
+  return (
+    <AppShell title="Quality" chatFirst>
+      <h1>Quality Dashboard</h1>
+      <ModuleLinks aria-label="Quality modules">
+        <Link href="/workflows"><strong>Workflows</strong></Link>
+      </ModuleLinks>
+    </AppShell>
+  );
 }

@@ -22,6 +22,48 @@ export class DbService implements OnModuleDestroy {
     return this.getCentralPool("KSB", "ksbcimdb");
   }
 
+  get ksbCollectionConfigured(): boolean {
+    const user = process.env.DB1_COLLECTION_USER?.trim().toLowerCase();
+    return Boolean(user && user !== "sa" && process.env.DB1_COLLECTION_PASS?.trim() &&
+      user !== process.env.KSB_USER?.trim().toLowerCase());
+  }
+
+  async collectKsbMetadata(beforeQuery: () => Promise<void>): Promise<{ tables: number; views: number }> {
+    if (!this.ksbCollectionConfigured) {
+      throw new ServiceUnavailableException("Configure a separate read-only KSB collection login.");
+    }
+    const port = process.env.KSB_PORT?.trim();
+    const pool = new sql.ConnectionPool({
+      server: this.requiredEnv("KSB_SERVER"),
+      database: process.env.KSB_DATABASE?.trim() || "ksbcimdb",
+      port: port ? Number(port) : undefined,
+      user: this.requiredEnv("DB1_COLLECTION_USER"),
+      password: this.requiredEnv("DB1_COLLECTION_PASS", false),
+      connectionTimeout: 8000,
+      requestTimeout: 8000,
+      options: { encrypt: false, trustServerCertificate: true },
+    });
+    try {
+      await pool.connect();
+      await beforeQuery();
+      const result = await pool.request().query<{ tables: number; views: number }>(`
+        IF IS_SRVROLEMEMBER('sysadmin') = 1 OR IS_MEMBER('db_owner') = 1
+          OR IS_MEMBER('db_datawriter') = 1 OR IS_MEMBER('db_ddladmin') = 1
+          OR HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'CONTROL') = 1
+          THROW 50001, 'The collection login has elevated SQL permissions.', 1;
+        SELECT COUNT(CASE WHEN type = 'U' THEN 1 END) AS tables,
+               COUNT(CASE WHEN type = 'V' THEN 1 END) AS [views]
+        FROM sys.objects
+        WHERE is_ms_shipped = 0 AND type IN ('U', 'V');
+      `);
+      return result.recordset[0];
+    } catch {
+      throw new ServiceUnavailableException("The KSB read-only metadata query could not complete.");
+    } finally {
+      await pool.close().catch(() => undefined);
+    }
+  }
+
   private getCentralPool(prefix: string, database: string): Promise<sql.ConnectionPool> {
     const existing = this.centralPools.get(prefix);
     if (existing) return existing;

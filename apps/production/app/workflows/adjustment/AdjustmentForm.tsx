@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import { Button, FormField, Panel } from "@factory_ai/ui";
 import styles from "../workflows.module.css";
 
 type Field = {
@@ -53,8 +54,10 @@ function RequestField({ field, prefix = "" }: { field: Field; prefix?: string })
   const attributes = { name: prefix + name, required };
 
   return (
-    <label className={type === "textarea" ? styles.wideField : undefined}>
-      <span>{label}{required && <span className={styles.required} aria-hidden="true"> *</span>}</span>
+    <FormField
+      className={type === "textarea" ? styles.wideField : undefined}
+      label={<>{label}{required && <span className={styles.required} aria-hidden="true"> *</span>}</>}
+    >
       {type === "action" ? (
         <select {...attributes} defaultValue="">
           <option value="" disabled>Select an action</option>
@@ -75,7 +78,7 @@ function RequestField({ field, prefix = "" }: { field: Field; prefix?: string })
           placeholder={type === "month" ? "YYYY-MM" : undefined}
         />
       )}
-    </label>
+    </FormField>
   );
 }
 
@@ -131,14 +134,14 @@ export default function AdjustmentForm() {
   return (
     <>
       <form className={styles.form} method="post" onSubmit={reviewRequest} onChange={() => setSummary(null)}>
-        <section className={styles.panel} aria-labelledby="report-details">
+        <Panel aria-labelledby="report-details">
           <h2 id="report-details">Report details</h2>
           <div className={styles.fields}>
             {reportFields.map((field) => <RequestField key={field.name} field={field} />)}
           </div>
-        </section>
+        </Panel>
 
-        <section className={styles.panel} aria-labelledby="adjustments">
+        <Panel aria-labelledby="adjustments">
           <h2 id="adjustments">Adjustments</h2>
           <p className={styles.hint}>Use one line per customer and grade, even when the lot number is the same. Enter negative amounts for reductions.</p>
           {lineIds.map((id, index) => (
@@ -148,36 +151,37 @@ export default function AdjustmentForm() {
                 {lineFields.map((field) => <RequestField key={field.name} field={field} prefix={`line-${id}-`} />)}
               </div>
               {lineIds.length > 1 && (
-                <button
+                <Button
                   className={styles.remove}
+                  variant="secondary"
                   type="button"
                   aria-label={`Remove adjustment line ${index + 1}`}
                   onClick={() => removeLine(id)}
                 >
                   Remove line
-                </button>
+                </Button>
               )}
             </fieldset>
           ))}
-          <button type="button" onClick={addLine}>Add another line</button>
-        </section>
+          <Button type="button" variant="secondary" onClick={addLine}>Add another line</Button>
+        </Panel>
 
-        <section className={styles.panel} aria-labelledby="reason-evidence">
+        <Panel aria-labelledby="reason-evidence">
           <h2 id="reason-evidence">Reason and evidence</h2>
           <div className={styles.fields}>
             {evidenceFields.map((field) => <RequestField key={field.name} field={field} />)}
           </div>
           <p className={styles.hint}>Mark the affected rows and the expected result in the screenshot or report.</p>
-        </section>
+        </Panel>
 
-        <button type="submit" className={styles.primary}>Review request</button>
+        <Button type="submit" className={styles.review}>Review request</Button>
       </form>
 
       {summary && (
-        <section className={styles.panel} aria-labelledby="request-summary">
+        <Panel className={styles.reviewPanel} aria-labelledby="request-summary">
           <h2 id="request-summary" ref={summaryHeading} tabIndex={-1}>Request summary</h2>
           <pre className={styles.summary}>{summary}</pre>
-        </section>
+        </Panel>
       )}
     </>
   );

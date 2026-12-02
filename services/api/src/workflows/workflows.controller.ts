@@ -3,7 +3,7 @@ import {
 } from "@nestjs/common";
 import { AllowServiceToken, AuthenticatedRequest, JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { UserSession } from "../auth/auth.service";
-import { CreateWorkflowDto, NewDraftDto, SaveVersionDto, UpdateWorkflowDto } from "./workflow.dto";
+import { CreateWorkflowDto, ListWorkflowsDto, NewDraftDto, SaveVersionDto, UpdateWorkflowDto } from "./workflow.dto";
 import { WorkflowsService } from "./workflows.service";
 
 type UserRequest = AuthenticatedRequest & { user: UserSession };
@@ -16,10 +16,9 @@ export class WorkflowsController {
   @Get()
   list(
     @Req() request: UserRequest,
-    @Query("divisionId", new ParseIntPipe({ optional: true })) divisionId?: number,
-    @Query("factoryId", new ParseIntPipe({ optional: true })) factoryId?: number,
+    @Query() filters: ListWorkflowsDto,
   ) {
-    return this.workflows.list(request.user, divisionId, factoryId);
+    return this.workflows.list(request.user, filters.divisionId, filters.factoryId);
   }
 
   @Post()

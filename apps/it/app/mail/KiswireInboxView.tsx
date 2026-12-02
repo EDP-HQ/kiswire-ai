@@ -1,6 +1,7 @@
 "use client";
 
 import type { FactoryInbox, FactoryMailItem, FactoryMailMessage } from "@factory_ai/types";
+import { Button } from "@factory_ai/ui";
 import { useState } from "react";
 import styles from "./inbox.module.css";
 
@@ -42,13 +43,13 @@ export default function KiswireInboxView() {
     <div className={styles.inbox}>
       <div className={styles.toolbar}>
         <span>Latest 25 Inbox messages · Malaysia time</span>
-        <button type="button" disabled={pending !== null}
+        <Button type="button" disabled={pending !== null}
           onClick={() => {
             setInbox(null);
             void load<FactoryInbox>(inboxUrl, "inbox", setInbox);
           }}>
           {inbox ? "Refresh Inbox" : "Load Inbox"}
-        </button>
+        </Button>
       </div>
       {pending && <p role="status">{pending === "inbox" ? "Loading Inbox…" : "Loading message…"}</p>}
       {error && <p role="alert" className={styles.error}>{error}</p>}

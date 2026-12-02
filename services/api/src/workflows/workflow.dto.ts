@@ -1,4 +1,21 @@
+import { Type } from "class-transformer";
 import { IsInt, IsNotEmpty, IsObject, IsOptional, IsString, Max, MaxLength, Min, ValidateIf } from "class-validator";
+
+export class ListWorkflowsDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
+  divisionId?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
+  factoryId?: number;
+}
 
 class VersionNoteDto {
   @IsOptional()

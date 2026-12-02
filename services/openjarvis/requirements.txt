@@ -4,3 +4,9 @@ httpx
 anthropic
 pydantic
 python-dotenv
+python-multipart
+pypdf
+openpyxl
+xlrd
+python-docx
+defusedxml

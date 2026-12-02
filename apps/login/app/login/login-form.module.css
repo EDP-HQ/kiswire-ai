@@ -1,320 +1,49 @@
-.page {
-  --ink: #182b24;
-  --muted: #52645b;
-  --paper: #f4f4ed;
-  --line: #dbe2d8;
-  --green: #214a39;
-  --lime: #dff288;
-  min-height: 100svh;
-  background: var(--paper);
-  color: var(--ink);
-  font: 1rem/1.5 "Inter", "Segoe UI", sans-serif;
-}
-
-.header,
-.main {
-  width: min(100% - 4rem, 76rem);
-  margin-inline: auto;
-}
-
-.header {
-  display: flex;
-  min-height: 5.25rem;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.wordmark,
-.sectionLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.65rem;
-  color: inherit;
-  text-decoration: none;
-}
-
-.wordmark {
-  font-size: 1.05rem;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-}
-
-.wordmark strong { font-weight: 800; }
-
-.brandMark {
+.columns {
   display: grid;
-  width: 2rem;
-  height: 2rem;
-  align-content: center;
-  justify-items: center;
-  gap: 0.2rem;
-  border-radius: 0.4rem;
-  background: var(--green);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(1.25rem, 4vw, 3rem);
 }
 
-.brandMark i {
-  width: 0.9rem;
-  height: 2px;
-  transform: skewY(-18deg);
-  background: var(--lime);
-}
+.formContent { max-width: 30rem; }
+.intro { color: var(--ui-muted); }
 
-.sectionLink {
-  color: var(--muted);
-  font-size: 0.875rem;
-  font-weight: 650;
-}
-
-.sectionLink:hover {
-  color: var(--green);
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
-}
-
-.sectionLink span { font-size: 1rem; }
-
-.hero {
+.form {
   display: grid;
-  grid-template-columns: 1.1fr 1fr;
-  min-height: 30rem;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 1.25rem;
-  background: #fff;
-}
-
-.visual {
-  display: flex;
-  grid-column: 1;
-  grid-row: 1;
-  align-items: end;
-  min-width: 0;
-  padding: clamp(1.75rem, 4.2vw, 4rem);
-  color: #fff;
-  background: linear-gradient(180deg, rgb(10 26 20 / 7%) 15%, rgb(8 25 18 / 86%) 100%),
-    #18352a url("/images/steel-wire-coils.jpg") center / cover;
-}
-
-.visualCopy p:first-child {
-  margin: 0 0 0.75rem;
-  color: var(--lime);
-  font-size: 0.78rem;
-  font-weight: 740;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-}
-
-.visualCopy p:last-child {
-  margin: 0;
-  font-size: clamp(2rem, 4vw, 3.4rem);
-  font-weight: 650;
-  letter-spacing: -0.065em;
-  line-height: 1.02;
-}
-
-.signIn {
-  display: grid;
-  grid-column: 2;
-  grid-row: 1;
-  min-width: 0;
-  align-content: center;
-  justify-items: center;
-  padding: clamp(2rem, 4.5vw, 4rem);
-}
-
-.formContent {
-  width: 100%;
-  max-width: 23rem;
-}
-
-.formContent h1 {
-  margin: 0;
-  font-size: clamp(2rem, 3.15vw, 2.85rem);
-  font-weight: 740;
-  letter-spacing: -0.065em;
-  line-height: 1.08;
-}
-
-.intro {
-  margin: 0.7rem 0 1.75rem;
-  color: var(--muted);
-  font-size: 0.95rem;
-}
-
-.form,
-.form label {
-  display: grid;
-  gap: 0.45rem;
-  min-width: 0;
-}
-
-.form { gap: 1rem; }
-
-.form label {
-  font-size: 0.875rem;
-  font-weight: 650;
+  gap: 0.9rem;
 }
 
 .identifiers {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-  align-items: start;
-  gap: 0.85rem;
+  gap: 0.75rem;
 }
 
-.form :is(input, select) {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  min-height: 3rem;
-  padding: 0.6rem 0.8rem;
-  border: 1px solid #c9d4c8;
-  border-radius: 0.5rem;
-  background: #fbfcfa;
-  color: var(--ink);
-  font: 400 1rem/1.25 "Inter", "Segoe UI", sans-serif;
-}
-
-.page :is(a, input, select, button):focus-visible {
-  outline: 2px solid #467853;
-  outline-offset: 3px;
-}
-
-.action {
-  position: relative;
-  min-height: 3.1rem;
-  width: 100%;
-  margin-top: 0.3rem;
-  padding: 0.65rem 2.5rem;
-  border: 0;
-  border-radius: 0.5rem;
-  background: var(--green);
-  color: #fff;
-  cursor: pointer;
-  font: inherit;
-  font-weight: 650;
-}
-
-.action:hover { background: #183b2d; }
-.action:disabled { cursor: wait; opacity: 0.75; }
-
-.action span {
-  position: absolute;
-  right: 1rem;
-  color: var(--lime);
-}
-
-.capabilities {
-  padding: 2.45rem 0 3rem;
-  scroll-margin-top: 1.5rem;
-}
-
-.capabilities h2 {
-  margin: 0 0 1rem;
-  font-size: clamp(1.55rem, 2.6vw, 2.1rem);
-  letter-spacing: -0.055em;
-  line-height: 1.15;
-}
+.action { justify-self: start; }
 
 .capabilityGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 0.45rem;
 }
 
 .capability {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: 0.85rem;
-  padding: 1rem;
-  border: 1px solid var(--line);
-  border-radius: 0.75rem;
-  background: #f9faf5;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--ui-divider);
+  border-radius: 0.65rem;
+  background: var(--ui-surface);
 }
 
-.capability h3 {
-  margin: 0 0 0.2rem;
-  font-size: 1rem;
-  font-weight: 730;
-  letter-spacing: -0.025em;
-}
-
-.capability p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.875rem;
-  line-height: 1.5;
-}
-
-.icon {
-  display: grid;
-  width: 2.3rem;
-  height: 2.3rem;
-  place-items: center;
-  border-radius: 0.45rem;
-  background: #e6eed0;
-  color: var(--green);
-}
-
-.icon i {
-  position: relative;
-  display: block;
-  width: 0.9rem;
-  height: 0.75rem;
-  border: 1.5px solid currentColor;
-  border-radius: 2px;
-}
-
-.icon[data-icon="division"] i::before,
-.icon[data-icon="division"] i::after {
-  position: absolute;
-  inset: 0 auto 0 4px;
-  width: 1.5px;
-  background: currentColor;
-  content: "";
-}
-
-.icon[data-icon="division"] i::after { left: 8px; }
-
-.icon[data-icon="workflow"] i::after {
-  position: absolute;
-  top: 2px;
-  left: 3px;
-  width: 6px;
-  height: 3px;
-  transform: rotate(-45deg);
-  border-bottom: 1.5px solid currentColor;
-  border-left: 1.5px solid currentColor;
-  content: "";
-}
-
-.icon[data-icon="support"] i::after {
-  position: absolute;
-  bottom: -4px;
-  left: 3px;
-  width: 5px;
-  height: 5px;
-  transform: skewY(-45deg);
-  border-bottom: 1.5px solid currentColor;
-  border-left: 1.5px solid currentColor;
-  background: #e6eed0;
-  content: "";
-}
-
-.success {
-  color: #11653b;
-  font-weight: 600;
-}
+.capability h3 { margin: 0 0 0.2rem; font-size: 1rem; }
+.capability p { color: var(--ui-muted); font-size: 0.875rem; }
+.success { color: var(--ui-positive); }
 
 .error {
-  margin: 1rem 0 0;
-  padding: 0.65rem 0.8rem;
-  border-radius: 0.5rem;
-  background: #fcefed;
-  color: #8d2925;
-  font-size: 0.875rem;
+  margin-top: 1rem;
+  padding: 0.6rem 0.8rem;
+  border-inline-start: 2px solid var(--ui-danger);
+  border-radius: 0.45rem;
+  background: var(--ui-danger-bg);
+  color: var(--ui-danger);
 }
 
 .details {
@@ -323,36 +52,13 @@
   gap: 0.35rem 1rem;
 }
 
-.details dt {
-  font-weight: 600;
+.details dt { font-weight: 650; }
+.details dd { margin: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 44rem) {
+  .columns { grid-template-columns: 1fr; }
 }
 
-.details dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 760px) {
-  .header,
-  .main { width: calc(100% - 2rem); }
-  .header { min-height: 4.25rem; }
-  .hero { grid-template-columns: 1fr; }
-  .signIn,
-  .visual { grid-area: auto; }
-  .visual {
-    box-sizing: border-box;
-    min-height: 15.5rem;
-    background-position: center 60%;
-  }
-  .desktopBreak { display: none; }
-  .capabilityGrid { grid-template-columns: 1fr; gap: 0.65rem; }
-  .capabilities { padding-top: 1.75rem; }
-}
-
-@media (max-width: 350px) {
-  .signIn,
-  .visual { padding-inline: 1.15rem; }
-  .wordmark { font-size: 0.95rem; }
-  .sectionLink { font-size: 0.75rem; }
+@media (max-width: 23rem) {
   .identifiers { grid-template-columns: 1fr; }
 }

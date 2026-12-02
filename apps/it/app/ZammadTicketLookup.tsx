@@ -1,6 +1,7 @@
 "use client";
 
 import type { ZammadTicketSummary } from "@factory_ai/types";
+import { Button, FormField, Panel } from "@factory_ai/ui";
 import { FormEvent, useState } from "react";
 import styles from "./ZammadTicketLookup.module.css";
 
@@ -37,16 +38,15 @@ export default function ZammadTicketLookup() {
   }
 
   return (
-    <section className={styles.panel} aria-labelledby="ticket-lookup-heading">
+    <Panel className={styles.panel} aria-labelledby="ticket-lookup-heading">
       <h2 id="ticket-lookup-heading">Zammad ticket summary</h2>
-      <form onSubmit={lookup}>
-        <label htmlFor="ticket-number">Ticket number</label>
-        <div className={styles.controls}>
-          <input id="ticket-number" type="text" inputMode="numeric" pattern="[0-9]{1,32}"
+      <form className={styles.controls} onSubmit={lookup}>
+        <FormField label="Ticket number">
+          <input type="text" inputMode="numeric" pattern="[0-9]{1,32}"
             maxLength={32} required placeholder="6713452" value={number} disabled={pending}
             onChange={(event) => setNumber(event.target.value)} />
-          <button type="submit" disabled={pending}>Get summary</button>
-        </div>
+        </FormField>
+        <Button type="submit" disabled={pending}>Get summary</Button>
       </form>
       {pending && <p role="status">Looking up the ticket…</p>}
       {error && <p className={styles.error} role="alert">{error}</p>}
@@ -64,6 +64,6 @@ export default function ZammadTicketLookup() {
           <a href={ticket.url} target="_blank" rel="noreferrer">Open ticket in Zammad</a>
         </article>
       )}
-    </section>
+    </Panel>
   );
 }

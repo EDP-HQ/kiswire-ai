@@ -11,6 +11,7 @@ export const AllowServiceToken = () => SetMetadata(ALLOW_SERVICE_TOKEN, true);
 export interface AuthenticatedRequest {
   headers: { authorization?: string; cookie?: string };
   user: UserSession | null;
+  sessionToken?: string;
 }
 
 @Injectable()
@@ -40,6 +41,7 @@ export class JwtAuthGuard implements CanActivate {
     if (!token) throw new UnauthorizedException();
 
     request.user = await this.auth.authenticate(token);
+    request.sessionToken = token;
     return true;
   }
 

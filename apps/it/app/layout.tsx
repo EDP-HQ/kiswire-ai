@@ -1,4 +1,15 @@
+import { HubDocument } from "@factory_ai/ui";
+
 export const metadata = { title: "Kiswire IT (All Divisions)" };
+const modules = [
+  { href: "/workflows", label: "Workflows" },
+  { href: "/mail", label: "Kiswire Inbox" },
+  { href: "/tickets", label: "Zammad tickets" },
+  { href: "/workflow-editor", label: "Workflow Editor" },
+  { href: "/users", label: "Users & Roles" },
+  { href: "/collection-requests", label: "Collection Requests" },
+];
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="en"><body style={{ margin: 0 }}>{children}</body></html>;
+  return <HubDocument modules={modules}>{children}</HubDocument>;
 }

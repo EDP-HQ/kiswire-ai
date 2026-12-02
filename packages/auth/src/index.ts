@@ -30,6 +30,10 @@ export async function verifyToken(token?: string): Promise<Session | null> {
 /** Use in each app's middleware.ts. Every UI port requires login. */
 export function requireLogin(opts: { allowedDivision?: string } = {}) {
   return async function middleware(req: NextRequest) {
+    if (req.method === "GET" && ["/api/hub-status", "/api/hub-status/events"].includes(req.nextUrl.pathname)) {
+      return NextResponse.next();
+    }
+
     let session: Session | null;
     try {
       session = await verifyToken(req.cookies.get(COOKIE)?.value);

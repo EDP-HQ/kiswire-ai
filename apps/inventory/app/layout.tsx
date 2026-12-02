@@ -1,4 +1,6 @@
+import { HubDocument } from "@factory_ai/ui";
+
 export const metadata = { title: "Kiswire Inventory" };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="en"><body style={{ margin: 0 }}>{children}</body></html>;
+  return <HubDocument>{children}</HubDocument>;
 }

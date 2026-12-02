@@ -1,5 +1,10 @@
 import * as React from "react";
-// Shared form field so every division looks the same
-export function FormField({ label, children }: { label: string; children: React.ReactNode }) {
-  return <label style={{ display: "block", marginBottom: 12 }}><div style={{ fontSize: 12, opacity: .7 }}>{label}</div>{children}</label>;
+import styles from "./theme.module.css";
+
+export function FormField({ label, children, className }: {
+  label: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return <label className={[styles.field, className].filter(Boolean).join(" ")}><span>{label}</span>{children}</label>;
 }

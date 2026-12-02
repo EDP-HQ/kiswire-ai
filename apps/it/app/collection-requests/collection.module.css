@@ -1,0 +1,11 @@
+.page, .run { display: grid; gap: 0.8rem; }
+.source, .heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.source h2, .heading h2, .heading h3, .run p { margin: 0; }
+.source p { margin: 0.25rem 0 0; color: var(--ui-muted); }
+.metrics { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0; }
+.metrics dt, .hint { color: var(--ui-muted); font-size: 0.85rem; }
+.metrics dd { margin: 0; overflow-wrap: anywhere; }
+.run { margin-top: 0.7rem; overflow-wrap: anywhere; }
+.status { text-transform: capitalize; color: var(--ui-accent); }
+.status[data-status="failed"], .error { color: var(--ui-danger); }
+.status[data-status="partial"], .status[data-status="interrupted"] { color: var(--ui-warning); }

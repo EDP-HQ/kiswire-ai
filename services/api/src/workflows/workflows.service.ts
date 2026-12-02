@@ -36,12 +36,14 @@ export class WorkflowsService {
     this.validateFilter(factoryId);
     const division = divisionId ?? null;
     const factory = factoryId ?? null;
-    const result = await (await this.db.jarvis).request().query<Workflow>`
-      SELECT id, code, name, description, division_id, factory_id, status, current_version
-      FROM dbo.workflows
-      WHERE status = 'active' AND (${division} IS NULL OR division_id = ${division})
-        AND (${factory} IS NULL OR factory_id = ${factory})
-      ORDER BY name, id
+    const result = await (await this.db.jarvis).request().query<Workflow & { division_code: string }>`
+      SELECT w.id, w.code, w.name, w.description, w.division_id, w.factory_id, w.status,
+             w.current_version, d.code AS division_code
+      FROM dbo.workflows w
+      INNER JOIN dbo.divisions d ON d.id = w.division_id
+      WHERE w.status = 'active' AND (${division} IS NULL OR w.division_id = ${division})
+        AND (${factory} IS NULL OR w.factory_id = ${factory})
+      ORDER BY w.name, w.id
     `;
     return result.recordset.filter((workflow) => this.canView(user, workflow));
   }
