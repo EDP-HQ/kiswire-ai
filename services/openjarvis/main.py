@@ -197,6 +197,12 @@ async def model_ready() -> bool:
         isinstance(item, dict) and item.get("name") == expected for item in models
     )
 
+
+@app.get("/health/model")
+async def model_health():
+    return {"ready": await model_ready()}
+
+
 def status_snapshot(ready: bool):
     agents = []
     for key, agent in REGISTRY.items():

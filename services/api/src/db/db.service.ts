@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleDestroy, ServiceUnavailableException } from "@nestjs/common";
+import { ForbiddenException, HttpException, Injectable, Logger, NotFoundException, OnModuleDestroy, ServiceUnavailableException } from "@nestjs/common";
 import * as sql from "mssql";
 
 interface FactoryDatabase {
@@ -7,6 +7,24 @@ interface FactoryDatabase {
   secret_ref: string | null;
   is_active: boolean;
 }
+
+export type CollectionObject = { id: number; schemaName: string; name: string; kind: "table" | "view" };
+export type CollectionPreview = { object: CollectionObject; columns: string[]; rows: (string | null)[][] };
+export type CollectionColumn = { id: number; name: string; readable: boolean };
+
+const collectionGuard = `
+  IF IS_SRVROLEMEMBER('sysadmin') = 1 OR IS_MEMBER('db_owner') = 1
+    OR IS_MEMBER('db_datawriter') = 1 OR IS_MEMBER('db_ddladmin') = 1
+    OR HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'CONTROL') = 1
+  BEGIN
+    RAISERROR ('The collection login has elevated SQL permissions.', 16, 1);
+    RETURN;
+  END;
+`;
+const collectionObjectColumns = `o.object_id AS id, s.name AS schemaName, o.name,
+  CASE WHEN o.type = 'U' THEN 'table' ELSE 'view' END AS kind`;
+const collectionObjectFilter = "o.is_ms_shipped = 0 AND o.type IN ('U', 'V')";
+const sqlIdentifier = (name: string) => "[" + name.replace(/]/g, "]]") + "]";
 
 @Injectable()
 export class DbService implements OnModuleDestroy {
@@ -29,6 +47,89 @@ export class DbService implements OnModuleDestroy {
   }
 
   async collectKsbMetadata(beforeQuery: () => Promise<void>): Promise<{ tables: number; views: number }> {
+    return this.withCollectionPool(async pool => {
+      await beforeQuery();
+      const result = await pool.request().query<{ tables: number; views: number }>(`
+        ${collectionGuard}
+        SELECT COUNT(CASE WHEN type = 'U' THEN 1 END) AS tables,
+               COUNT(CASE WHEN type = 'V' THEN 1 END) AS [views]
+        FROM sys.objects
+        WHERE is_ms_shipped = 0 AND type IN ('U', 'V');
+      `);
+      return result.recordset[0];
+    });
+  }
+
+  async listKsbCollectionObjects(): Promise<CollectionObject[]> {
+    return this.withCollectionPool(async pool => {
+      const result = await pool.request().query<CollectionObject>(`
+        ${collectionGuard}
+        SELECT ${collectionObjectColumns}
+        FROM sys.objects o JOIN sys.schemas s ON s.schema_id = o.schema_id
+        WHERE ${collectionObjectFilter}
+        ORDER BY s.name, o.name, o.object_id;
+      `);
+      return result.recordset;
+    });
+  }
+
+  async collectKsbSample(objectId: number, beforeQuery: () => Promise<void>): Promise<CollectionPreview> {
+    return this.withCollectionPool(async pool => {
+      await beforeQuery();
+      const { object, columns: available } = await this.readKsbSampleAccess(pool, objectId);
+      const columns = available.filter(column => column.readable).slice(0, 12).map(column => column.name);
+      if (!columns.length) throw new ForbiddenException("The DB1 login needs SELECT on supported columns to preview this object.");
+
+      const name = `${sqlIdentifier(object.schemaName)}.${sqlIdentifier(object.name)}`;
+      const projection = columns.map((column, index) =>
+        `CONVERT(nvarchar(160), ${sqlIdentifier(column)}) AS [c${index}]`).join(", ");
+      await beforeQuery();
+      const sample = await pool.request().input("id", sql.Int, objectId).input("name", sql.NVarChar(517), name)
+        .query<Record<string, string | null>>(`
+          IF OBJECT_ID(@name) IS NULL OR OBJECT_ID(@name) <> @id
+          BEGIN
+            RAISERROR ('The selected DB1 object changed.', 16, 1);
+            RETURN;
+          END;
+          SELECT TOP (5) ${projection} FROM ${name};
+        `);
+      return { object, columns, rows: sample.recordset.map(row => columns.map((_, index) => row[`c${index}`])) };
+    });
+  }
+
+  async ksbSampleAccess(objectId: number) {
+    return this.withCollectionPool(async pool => {
+      const { object, columns } = await this.readKsbSampleAccess(pool, objectId);
+      return { object, columns, columnCount: Math.min(12, columns.filter(column => column.readable).length) };
+    });
+  }
+
+  private async readKsbSampleAccess(pool: sql.ConnectionPool, objectId: number) {
+    const result = await pool.request().input("id", sql.Int, objectId).query<[CollectionObject, CollectionColumn]>(`
+        ${collectionGuard}
+        SELECT ${collectionObjectColumns}
+        FROM sys.objects o JOIN sys.schemas s ON s.schema_id = o.schema_id
+        WHERE o.object_id = @id AND ${collectionObjectFilter};
+
+        SELECT c.column_id AS id, c.name,
+          CAST(COALESCE(HAS_PERMS_BY_NAME(QUOTENAME(s.name) + N'.' + QUOTENAME(o.name),
+            'OBJECT', 'SELECT',
+            CASE WHEN CHARINDEX(N'[', c.name) > 0 OR CHARINDEX(N']', c.name) > 0
+              THEN QUOTENAME(c.name) ELSE c.name END, 'COLUMN'), 0) AS bit) AS readable
+        FROM sys.objects o JOIN sys.schemas s ON s.schema_id = o.schema_id
+        JOIN sys.columns c ON c.object_id = o.object_id
+        WHERE o.object_id = @id AND ${collectionObjectFilter}
+          AND c.system_type_id IN (36, 40, 41, 42, 43, 48, 52, 56, 58, 59, 60, 61, 62,
+                                   104, 106, 108, 122, 127, 167, 175, 231, 239)
+          AND c.max_length <> -1
+        ORDER BY c.column_id;
+      `);
+    const object = result.recordsets[0][0];
+    if (!object) throw new NotFoundException("This DB1 table or view is no longer visible.");
+    return { object, columns: result.recordsets[1] };
+  }
+
+  private async withCollectionPool<T>(read: (pool: sql.ConnectionPool) => Promise<T>): Promise<T> {
     if (!this.ksbCollectionConfigured) {
       throw new ServiceUnavailableException("Configure a separate read-only KSB collection login.");
     }
@@ -45,20 +146,10 @@ export class DbService implements OnModuleDestroy {
     });
     try {
       await pool.connect();
-      await beforeQuery();
-      const result = await pool.request().query<{ tables: number; views: number }>(`
-        IF IS_SRVROLEMEMBER('sysadmin') = 1 OR IS_MEMBER('db_owner') = 1
-          OR IS_MEMBER('db_datawriter') = 1 OR IS_MEMBER('db_ddladmin') = 1
-          OR HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'CONTROL') = 1
-          THROW 50001, 'The collection login has elevated SQL permissions.', 1;
-        SELECT COUNT(CASE WHEN type = 'U' THEN 1 END) AS tables,
-               COUNT(CASE WHEN type = 'V' THEN 1 END) AS [views]
-        FROM sys.objects
-        WHERE is_ms_shipped = 0 AND type IN ('U', 'V');
-      `);
-      return result.recordset[0];
-    } catch {
-      throw new ServiceUnavailableException("The KSB read-only metadata query could not complete.");
+      return await read(pool);
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      throw new ServiceUnavailableException("The DB1 read-only query could not complete.");
     } finally {
       await pool.close().catch(() => undefined);
     }

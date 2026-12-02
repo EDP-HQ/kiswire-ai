@@ -1,7 +1,7 @@
-import { ConflictException, Injectable, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
+import { ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { randomUUID, timingSafeEqual } from "node:crypto";
-import { DbService } from "../db/db.service";
+import { CollectionObject, CollectionPreview, DbService } from "../db/db.service";
 
 const entity = "collection_run";
 const runTimeoutMs = 90_000;
@@ -19,6 +19,8 @@ type CollectionRun = {
   apiCalls: number;
   filesCreated: number;
   metadata: Metadata | null;
+  objectId?: number;
+  sample?: { object: CollectionObject; rowCount: number; columns: string[] };
   summary: string | null;
   summarySource: "ollama" | "system" | null;
 };
@@ -26,6 +28,8 @@ type ActiveRun = {
   run: CollectionRun;
   capability: string;
   stage: "started" | "collecting" | "summarizing";
+  preview?: CollectionPreview;
+  sourceError?: string;
 };
 
 @Injectable()
@@ -54,7 +58,15 @@ export class CollectionService {
     return { configured: this.db.ksbCollectionConfigured, runs };
   }
 
-  async run(userId: number, user: string): Promise<CollectionRun> {
+  objects() {
+    return this.db.listKsbCollectionObjects();
+  }
+
+  sampleAccess(objectId: number) {
+    return this.db.ksbSampleAccess(objectId);
+  }
+
+  async run(userId: number, user: string, objectId?: number): Promise<CollectionRun & { preview?: CollectionPreview }> {
     if (this.active) throw new ConflictException("A KSB collection is already running.");
     if (!this.db.ksbCollectionConfigured) {
       throw new ServiceUnavailableException("Configure a separate read-only KSB collection login.");
@@ -64,6 +76,7 @@ export class CollectionService {
       id: randomUUID(), userId, user, startedAt: new Date().toISOString(), finishedAt: null, durationMs: null,
       status: "running", commands: 0, apiCalls: 1, filesCreated: 0,
       metadata: null, summary: null, summarySource: null,
+      ...(objectId !== undefined && { objectId }),
     };
     const active: ActiveRun = { run, capability: randomUUID(), stage: "started" };
     this.active = active;
@@ -85,15 +98,13 @@ export class CollectionService {
       } catch {
         // Persist the facts already collected if OpenJarvis fails or times out.
       }
-      run.status = run.metadata ? (summary ? "completed" : "partial") : "failed";
+      run.status = run.metadata || run.sample ? (summary ? "completed" : "partial") : "failed";
       run.summarySource = summary ? "ollama" : "system";
-      run.summary = summary || (run.metadata
-        ? `KSB reported ${run.metadata.tables} visible tables and ${run.metadata.views} visible views. AI summary unavailable.`
-        : "KSB metadata collection failed. Verify the read-only SQL connection and OpenJarvis service.");
+      run.summary = summary || active.sourceError || this.systemSummary(run);
       run.finishedAt = new Date().toISOString();
       run.durationMs = Math.round(performance.now() - started);
       await this.record(run, "finished");
-      return run;
+      return active.preview ? { ...run, preview: active.preview } : run;
     } finally {
       this.active = undefined;
     }
@@ -105,12 +116,38 @@ export class CollectionService {
     active.run.apiCalls++;
     await this.record(active.run, "collecting");
     this.requireActive(id, authorization, "collecting");
-    const metadata = await this.db.collectKsbMetadata(async () => {
+    const beforeQuery = async () => {
       this.requireActive(id, authorization, "collecting");
       active.run.commands++;
       await this.record(active.run, "querying");
       this.requireActive(id, authorization, "collecting");
-    });
+    };
+    const { run } = active;
+    if (run.objectId !== undefined) {
+      let preview: CollectionPreview;
+      try {
+        preview = await this.db.collectKsbSample(run.objectId, beforeQuery);
+      } catch (error) {
+        if (error instanceof ForbiddenException || error instanceof NotFoundException) {
+          active.sourceError = error.message;
+        }
+        throw error;
+      }
+      this.requireActive(id, authorization, "collecting");
+      active.preview = preview;
+      run.sample = { object: preview.object, rowCount: preview.rows.length, columns: preview.columns };
+      await this.record(run, "collected");
+      return {
+        kind: "sample",
+        object: preview.object,
+        rowCount: preview.rows.length,
+        columns: preview.columns.map((name, index) => ({
+          name,
+          populated: preview.rows.filter(row => row[index] !== null).length,
+        })),
+      };
+    }
+    const metadata = await this.db.collectKsbMetadata(beforeQuery);
     this.requireActive(id, authorization, "collecting");
     active.run.metadata = metadata;
     await this.record(active.run, "collected");
@@ -119,7 +156,7 @@ export class CollectionService {
 
   async startSummary(id: string, authorization?: string) {
     const active = this.requireActive(id, authorization, "collecting");
-    if (!active.run.metadata) throw new ConflictException();
+    if (!active.run.metadata && !active.run.sample) throw new ConflictException();
     active.stage = "summarizing";
     active.run.apiCalls += 2;
     await this.record(active.run, "summarizing");
@@ -144,5 +181,15 @@ export class CollectionService {
       INSERT INTO dbo.audit_log (user_id, entity, entity_id, action, detail)
       VALUES (${run.userId}, ${entity}, ${run.id}, ${action}, ${detail});
     `;
+  }
+
+  private systemSummary(run: CollectionRun): string {
+    if (run.sample) {
+      return `DB1 returned ${run.sample.rowCount} sample rows from ${run.sample.object.schemaName}.${run.sample.object.name}. AI summary unavailable.`;
+    }
+    if (run.metadata) {
+      return `KSB reported ${run.metadata.tables} visible tables and ${run.metadata.views} visible views. AI summary unavailable.`;
+    }
+    return "DB1 collection failed. Verify the read-only SQL connection and OpenJarvis service.";
   }
 }

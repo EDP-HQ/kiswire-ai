@@ -34,3 +34,21 @@ Aliran kutipan ini berasingan daripada permintaan untuk mengubah rekod kilang, y
 - [Permintaan perubahan SQL](../api/src/sql-requests/README.md) mendokumenkan proses kelulusan untuk perubahan rekod kilang.
 
 Collector rintis KSB berada di `collectors/db1.py`. Penyambung sumber lain dan kerja berjadual masih dalam perancangan.
+
+### Pratonton jadual dan view DB1
+
+Dalam **IT Collection Requests**, tapis dan pilih jadual atau view yang kelihatan kepada akaun DB1. **Preview and summarize** membaca sehingga lima baris dan 12 lajur skalar dengan nilai teks dipendekkan kepada 160 aksara. Susunan baris bergantung pada SQL Server.
+
+Akaun DB1 memerlukan kebenaran `SELECT` pada view yang diluluskan atau lajur tertentu. Beri akses hanya kepada data yang boleh dilihat pentadbir IT global. Contoh untuk satu lajur yang telah diluluskan, dijalankan oleh DBA pada pangkalan data DB1.
+
+```sql
+GRANT SELECT ON OBJECT::dbo.ApprovedSource (ApprovedColumn) TO [jarvis_db1_reader];
+```
+
+Pratonton baris dipulangkan kepada pelayar untuk run semasa. Ollama menerima nama objek, bilangan baris, dan bilangan nilai bukan NULL bagi setiap lajur. Sejarah transaksi menyimpan objek, saiz sampel, dan ringkasan. Run kiraan metadata sedia ada masih tersedia.
+
+### Permohonan akses lajur DB1
+
+Pilih objek dalam **IT Collection Requests** dan buka **Request read-only column access**. Pilih lajur yang diperlukan dan tambah sebab jika perlu. Dalam **Transaction history**, pentadbir IT global boleh meluluskan atau menolak permohonan itu. Setiap perubahan menyimpan lajur, pelaku dan masa dalam log audit pusat.
+
+Selepas kelulusan, DBA memberi akaun DB1 kebenaran `SELECT` pada lajur yang diluluskan. Pilih **Verify SQL access** untuk menyemak kebenaran sebenar. Status menjadi **Verified** apabila semua lajur yang diminta boleh dibaca. Hub menggunakan sambungan DB1 sedia ada untuk pemeriksaan kebenaran.

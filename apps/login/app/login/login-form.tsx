@@ -4,6 +4,7 @@ import { AppShell, Button, FormField, HUB_NAME, Panel } from "@factory_ai/ui";
 import type { Session } from "@factory_ai/types";
 import { loginDestination } from "../divisions";
 import { factoryGroups } from "../factory-groups";
+import { ServiceStatus } from "./ServiceStatus";
 import styles from "./login-form.module.css";
 
 type SignedInSession = Pick<Session, "displayName" | "groupId" | "userId" | "divisionCode" | "roles">;
@@ -136,9 +137,11 @@ export default function LoginForm({ test = false }: { test?: boolean }) {
             <FormField label="Password">
               <input name="password" type="password" autoComplete="current-password" maxLength={20} required />
             </FormField>
-            <Button className={styles.action} type="submit" disabled={submitting}>
-              {submitting ? "Signing in…" : "Sign in"}
-            </Button>
+            <ServiceStatus>
+              <Button type="submit" disabled={submitting}>
+                {submitting ? "Signing in…" : "Sign in"}
+              </Button>
+            </ServiceStatus>
           </form>
         )}
         {error && <p role="alert" className={styles.error}>{error}</p>}

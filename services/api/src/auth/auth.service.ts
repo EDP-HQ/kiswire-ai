@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from "@nestjs/common";
+import { ConflictException, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { DbService } from "../db/db.service";
@@ -11,6 +11,7 @@ interface RoleScope {
 }
 
 type Account = Omit<UserSession, "roles" | "scopes">;
+type FactoryIdentity = { groupId: string; userId: string; displayName: string | null };
 
 export interface UserSession {
   sub: number;
@@ -36,12 +37,7 @@ export class AuthService {
       throw new UnauthorizedException("Invalid user or password");
     }
 
-    const result = await (await this.db.ksb).request().query<{
-      groupId: string;
-      userId: string;
-      displayName: string | null;
-      password: string | null;
-    }>`
+    const result = await (await this.db.ksb).request().query<FactoryIdentity & { password: string | null }>`
       SELECT RTRIM(GroupID) AS groupId, RTRIM(UserID) AS userId,
              RTRIM(UserName) AS displayName, PWord AS password
       FROM dbo.tblZUser
@@ -54,12 +50,31 @@ export class AuthService {
       throw new UnauthorizedException("Invalid user or password");
     }
 
-    const identityKey = sha256(JSON.stringify([credential.groupId, credential.userId]));
-    const username = `ksb:${credential.groupId}:${credential.userId}:${identityKey.toString("hex")}`;
-    const displayName = credential.displayName || credential.userId;
-    const accounts = await this.db.transaction((transaction) => transaction.request().query<{ id: number }>`
+    const account = await this.ensureFactoryAccount(credential);
+    const user = await this.getSession(account.id);
+    return { accessToken: await this.jwt.signAsync(user, { expiresIn: SESSION_TTL_SECONDS }), user };
+  }
+
+  async addFactoryAccount(groupId: string, userId: string, actorId: number) {
+    const result = await (await this.db.ksb).request().query<FactoryIdentity>`
+      SELECT TOP (2) RTRIM(GroupID) AS groupId, RTRIM(UserID) AS userId, RTRIM(UserName) AS displayName
+      FROM dbo.tblZUser
+      WHERE GroupID = ${groupId} AND UserID = ${userId} AND UseYN = 'Y';
+    `;
+    if (result.recordset.length === 0) throw new NotFoundException("No active factory user matched that Group ID and User ID.");
+    if (result.recordset.length !== 1) throw new ConflictException("Multiple active factory records matched that identity.");
+    return this.ensureFactoryAccount(result.recordset[0], actorId);
+  }
+
+  private ensureFactoryAccount(identity: FactoryIdentity, actorId?: number) {
+    const identityKey = sha256(JSON.stringify([identity.groupId, identity.userId]));
+    const username = `ksb:${identity.groupId}:${identity.userId}:${identityKey.toString("hex")}`;
+    const displayName = identity.displayName || identity.userId;
+    return this.db.transaction(async transaction => {
+      const accounts = await transaction.request().query<{ id: number; created: boolean }>`
       SET NOCOUNT ON;
       DECLARE @userId int;
+      DECLARE @created bit = 0;
       SELECT @userId = jarvis_user_id FROM dbo.user_identities WITH (UPDLOCK, HOLDLOCK)
       WHERE identity_key = ${identityKey};
 
@@ -68,13 +83,16 @@ export class AuthService {
         INSERT INTO dbo.users (username, display_name) VALUES (${username}, ${displayName});
         SET @userId = CONVERT(int, SCOPE_IDENTITY());
         INSERT INTO dbo.user_identities (identity_key, jarvis_user_id, group_id, user_id)
-        VALUES (${identityKey}, @userId, ${credential.groupId}, ${credential.userId});
+        VALUES (${identityKey}, @userId, ${identity.groupId}, ${identity.userId});
+        SET @created = 1;
       END;
 
-      SELECT @userId AS id;
-    `);
-    const user = await this.getSession(accounts.recordset[0].id);
-    return { accessToken: await this.jwt.signAsync(user, { expiresIn: SESSION_TTL_SECONDS }), user };
+      SELECT @userId AS id, @created AS created;
+      `;
+      const account = accounts.recordset[0];
+      if (account.created && actorId !== undefined) await this.db.audit(transaction, actorId, "user", account.id, "create");
+      return account;
+    });
   }
 
   async authenticate(token: string): Promise<UserSession> {

@@ -2,7 +2,8 @@ import {
   BadRequestException, Body, Controller, Delete, Get,
   NotFoundException, Param, ParseIntPipe, Post, Put, Req, UseGuards,
 } from "@nestjs/common";
-import { IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min, ValidateIf } from "class-validator";
+import { IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from "class-validator";
+import { AuthService } from "../auth/auth.service";
 import { AuthenticatedRequest, JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { DbService } from "../db/db.service";
 import { requireGlobalAdmin } from "./admin-access";
@@ -25,6 +26,21 @@ class UpdateHomeDto extends UserScopeDto {
   @ValidateIf((_, value) => value !== undefined)
   @IsBoolean()
   isActive?: boolean;
+
+  @ValidateIf((_, value) => value !== undefined)
+  @IsString()
+  @MaxLength(200)
+  displayName?: string;
+}
+
+class AddFactoryUserDto {
+  @Matches(/^\d{2}$/)
+  groupId!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(20)
+  userId!: string;
 }
 
 class GrantRoleDto extends UserScopeDto {
@@ -41,6 +57,8 @@ interface UserRow {
   home_factory_id: number | null;
   home_division_id: number | null;
   is_active: boolean;
+  group_id: string | null;
+  user_id: string | null;
 }
 
 interface RoleGrant {
@@ -53,14 +71,15 @@ interface RoleGrant {
 @Controller("admin/users")
 @UseGuards(JwtAuthGuard)
 export class AdminUsersController {
-  constructor(private readonly db: DbService) {}
+  constructor(private readonly db: DbService, private readonly auth: AuthService) {}
 
   @Get()
   async list(@Req() request: AuthenticatedRequest) {
     requireGlobalAdmin(request);
     const result = await (await this.db.jarvis).request().query<[UserRow, RoleGrant & { userId: number }]>(`
-      SELECT id, username, display_name, home_factory_id, home_division_id, is_active
-      FROM dbo.users ORDER BY username;
+      SELECT u.id, u.username, u.display_name, u.home_factory_id, u.home_division_id, u.is_active,
+             i.group_id, i.user_id
+      FROM dbo.users u LEFT JOIN dbo.user_identities i ON i.jarvis_user_id = u.id ORDER BY u.username;
 
       SELECT ur.id, ur.user_id AS userId, r.code AS role, ur.division_id AS divisionId,
              ur.factory_id AS factoryId
@@ -76,15 +95,42 @@ export class AdminUsersController {
     return result.recordset.map((user) => ({ ...user, roles: rolesByUser.get(user.id) ?? [] }));
   }
 
+  @Get("options")
+  async options(@Req() request: AuthenticatedRequest) {
+    const currentUserId = requireGlobalAdmin(request);
+    type Scope = { id: number; code: string; name: string; active: boolean };
+    const result = await (await this.db.jarvis).request().query<[
+      Scope, Scope, { factoryId: number; divisionId: number }, { code: string; description: string | null }
+    ]>(`
+      SELECT id, code, name, is_active AS active FROM dbo.factories ORDER BY code;
+      SELECT id, code, name, is_active AS active FROM dbo.divisions ORDER BY code;
+      SELECT factory_id AS factoryId, division_id AS divisionId FROM dbo.factory_divisions;
+      SELECT code, description FROM dbo.roles ORDER BY code;
+    `);
+    const [factories, divisions, pairs, roles] = result.recordsets;
+    return { currentUserId, factories, divisions, pairs, roles };
+  }
+
+  @Post()
+  add(@Req() request: AuthenticatedRequest, @Body() body: AddFactoryUserDto) {
+    const actor = requireGlobalAdmin(request);
+    const userId = body.userId.trim();
+    if (!userId) throw new BadRequestException("Enter a factory User ID.");
+    return this.auth.addFactoryAccount(body.groupId, userId, actor);
+  }
+
   @Put(":id/home")
   async setHome(@Req() request: AuthenticatedRequest, @Param("id", ParseIntPipe) id: number, @Body() body: UpdateHomeDto) {
     const actor = requireGlobalAdmin(request);
+    const displayName = body.displayName?.trim();
+    if (displayName === "") throw new BadRequestException("Enter a display name.");
     await this.db.transaction(async (transaction) => {
       const result = await transaction.request().query`
         UPDATE dbo.users
         SET home_factory_id = CASE WHEN ${body.factoryId !== undefined} = 1 THEN ${body.factoryId ?? null} ELSE home_factory_id END,
             home_division_id = CASE WHEN ${body.divisionId !== undefined} = 1 THEN ${body.divisionId ?? null} ELSE home_division_id END,
-            is_active = COALESCE(${body.isActive ?? null}, is_active)
+            is_active = COALESCE(${body.isActive ?? null}, is_active),
+            display_name = COALESCE(${displayName ?? null}, display_name)
         WHERE id = ${id}
       `;
       if (!result.rowsAffected[0]) throw new NotFoundException("User not found");

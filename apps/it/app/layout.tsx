@@ -3,10 +3,11 @@ import { HubDocument } from "@factory_ai/ui";
 export const metadata = { title: "Kiswire IT (All Divisions)" };
 const modules = [
   { href: "/workflows", label: "Workflows" },
-  { href: "/mail", label: "Kiswire Inbox" },
-  { href: "/tickets", label: "Zammad tickets" },
+  // { href: "/mail", label: "Kiswire Inbox" },
+  // { href: "/tickets", label: "Zammad tickets" },
   { href: "/workflow-editor", label: "Workflow Editor" },
   { href: "/users", label: "Users & Roles" },
+  { href: "/factories", label: "Factories" },
   { href: "/collection-requests", label: "Collection Requests" },
 ];
 
