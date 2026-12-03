@@ -9,6 +9,7 @@ interface FactoryDatabase {
 }
 
 export type CollectionObject = { id: number; schemaName: string; name: string; kind: "table" | "view" };
+export type CatalogObject = CollectionObject & { databaseName: string; createdAt: string };
 export type CollectionPreview = { object: CollectionObject; columns: string[]; rows: (string | null)[][] };
 export type CollectionColumn = { id: number; name: string; readable: boolean };
 
@@ -60,16 +61,49 @@ export class DbService implements OnModuleDestroy {
     });
   }
 
-  async listKsbCollectionObjects(): Promise<CollectionObject[]> {
+  async listKsbCollectionObjects(): Promise<CatalogObject[]> {
     return this.withCollectionPool(async pool => {
-      const result = await pool.request().query<CollectionObject>(`
+      const result = await pool.request().query<CatalogObject>(`
         ${collectionGuard}
-        SELECT ${collectionObjectColumns}
+        SELECT ${collectionObjectColumns}, DB_NAME() AS databaseName,
+               CONVERT(varchar(23), o.create_date, 121) AS createdAt
         FROM sys.objects o JOIN sys.schemas s ON s.schema_id = o.schema_id
         WHERE ${collectionObjectFilter}
         ORDER BY s.name, o.name, o.object_id;
       `);
       return result.recordset;
+    });
+  }
+
+  async ksbCatalogColumns(ids: number[]) {
+    if (!ids.length || ids.length > 6 || ids.some(id => !Number.isInteger(id) || id < 1 || id > 2147483647)) {
+      throw new ForbiddenException("Invalid table metadata scope.");
+    }
+    return this.withCollectionPool(async pool => {
+      const request = pool.request();
+      const parameters = ids.map((id, i) => {
+        request.input("id" + i, sql.Int, id);
+        return "@id" + i;
+      });
+      const result = await request.query<CatalogObject & { columnName: string | null }>(`
+        ${collectionGuard}
+        SELECT ${collectionObjectColumns}, DB_NAME() AS databaseName,
+               CONVERT(varchar(23), o.create_date, 121) AS createdAt, c.columnName
+        FROM sys.objects o JOIN sys.schemas s ON s.schema_id = o.schema_id
+        OUTER APPLY (
+          SELECT TOP (16) name AS columnName, column_id
+          FROM sys.columns WHERE object_id = o.object_id ORDER BY column_id
+        ) c
+        WHERE ${collectionObjectFilter} AND o.type = 'U' AND o.object_id IN (${parameters.join(",")})
+        ORDER BY o.object_id, c.column_id;
+      `);
+      const items = new Map<number, CatalogObject & { columns: string[] }>();
+      for (const { columnName, ...object } of result.recordset) {
+        const item = items.get(object.id) ?? { ...object, columns: [] };
+        if (columnName !== null) item.columns.push(columnName);
+        items.set(object.id, item);
+      }
+      return [...items.values()];
     });
   }
 

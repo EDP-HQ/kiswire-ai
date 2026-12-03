@@ -9,6 +9,7 @@ const modules = [
   { href: "/users", label: "Users & Roles" },
   { href: "/factories", label: "Factories" },
   { href: "/collection-requests", label: "Collection Requests" },
+  { href: "/table-catalog", label: "Table Catalog" },
 ];
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

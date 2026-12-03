@@ -15,12 +15,14 @@ from agents.base import ChatContextExceeded, ollama_settings
 from api_client import get_session
 from chat_attachments import FILE_LIMIT, attachment_name, read_attachment
 from collectors.db1 import router as collection_router
+from collectors.table_catalog import router as table_catalog_router
 from factory_agents import REGISTRY, get_agent
 
 app = FastAPI(title="Factory AI", 
               description="Open Multi-Agent AI for Factory Operations", 
               version="0.0.1")
 app.include_router(collection_router)
+app.include_router(table_catalog_router)
 
 logger = logging.getLogger("uvicorn.error")
 bearer = HTTPBearer(auto_error=False)
