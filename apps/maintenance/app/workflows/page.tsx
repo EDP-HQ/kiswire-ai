@@ -11,9 +11,9 @@ export default function Workflows() {
         <p>KSB Maintenance · Draft example · Not published</p>
       </header>
       <section className={styles.panel}>
-        <h2>Proposed workflow</h2>
+        <h2>Breakdown workflow</h2>
         <ol>{breakdownWorkflow.steps.map(step => <li key={step.id}>{step.label}</li>)}</ol>
-        <p>IT approves the workflow version before it can be used. The supervisor review is a separate step for each submitted report.</p>
+        <p>The Maintenance agent prepares the first draft. A maintenance supervisor reviews each report before action is taken.</p>
       </section>
       <BreakdownPreview />
     </div>

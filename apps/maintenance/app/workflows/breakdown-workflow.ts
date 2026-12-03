@@ -33,9 +33,3 @@ export function makeBreakdownDraft(divisionId: number, factoryId: number) {
   };
 }
 
-export function makeBreakdownPreview(values: { machineId: string; observedAt: string; symptom: string }) {
-  const machineId = values.machineId.trim(), symptom = values.symptom.trim();
-  if (!machineId || machineId.length > 80 || !values.observedAt || !symptom || symptom.length > 1000) return null;
-  return { machineId, observedAt: values.observedAt.replace("T", " "), symptom };
-}
-

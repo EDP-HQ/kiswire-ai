@@ -7,4 +7,7 @@
 .form button { font: inherit; padding: 0.45rem 0.75rem; cursor: pointer; }
 .result dt { font-weight: 600; }
 .result dd { margin: 0 0 0.5rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.tools button, .result button { font: inherit; padding: 0.45rem 0.75rem; cursor: pointer; }
+.agentReply { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
 
