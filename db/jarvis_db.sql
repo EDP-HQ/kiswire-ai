@@ -37,11 +37,15 @@ BEGIN TRY
         id INT IDENTITY(1,1) PRIMARY KEY,
         code NVARCHAR(10) NOT NULL UNIQUE,
         name NVARCHAR(200) NOT NULL,
+        sign_in_group_id NVARCHAR(2) NULL,
         db_server NVARCHAR(200) NULL,
         db_name NVARCHAR(100) NULL,
         secret_ref NVARCHAR(200) NULL,
-        is_active BIT NOT NULL DEFAULT 1
+        is_active BIT NOT NULL DEFAULT 1,
+        CONSTRAINT CK_factories_sign_in_group CHECK (sign_in_group_id IS NULL OR (DATALENGTH(sign_in_group_id) = 4 AND sign_in_group_id COLLATE Latin1_General_BIN2 LIKE N'[0-9][0-9]'))
     );
+
+    CREATE INDEX IX_factories_sign_in_group ON dbo.factories(sign_in_group_id);
 
     CREATE TABLE dbo.divisions
     (
@@ -565,20 +569,20 @@ BEGIN TRY
     CREATE INDEX ix_ai_agent_assignments_scope ON dbo.ai_agent_assignments(factory_id,division_id,is_active);
     CREATE INDEX ix_audit_scope ON dbo.audit_log(factory_id,division_id,created_at);
     -- 14 Seed data: no real credentials, no default admin, no executable tools.
-    INSERT INTO dbo.factories (code,name,is_active)
-    VALUES ('KSB','KSB',1);
+    INSERT INTO dbo.factories (code,name,sign_in_group_id,is_active)
+    VALUES ('KSB','KSB','40',1);
 
-    INSERT INTO dbo.factories (code,name,is_active)
-    VALUES ('KCSB','KCSB',0);
+    INSERT INTO dbo.factories (code,name,sign_in_group_id,is_active)
+    VALUES ('KCSB','KCSB','41',0);
 
-    INSERT INTO dbo.factories (code,name,is_active)
-    VALUES ('KNSB','KNSB',0);
+    INSERT INTO dbo.factories (code,name,sign_in_group_id,is_active)
+    VALUES ('KNSB','KNSB','42',0);
 
-    INSERT INTO dbo.factories (code,name,is_active)
-    VALUES ('RDSB','RDSB',0);
+    INSERT INTO dbo.factories (code,name,sign_in_group_id,is_active)
+    VALUES ('RDSB','RDSB','43',0);
 
-    INSERT INTO dbo.factories (code,name,is_active)
-    VALUES ('KCVL','KCVL',0);
+    INSERT INTO dbo.factories (code,name,sign_in_group_id,is_active)
+    VALUES ('KCVL','KCVL','48',0);
 
     INSERT INTO dbo.divisions (code,name,ui_port,is_active)
     VALUES ('MAINTENANCE','Maintenance',4001,1);

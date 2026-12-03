@@ -36,17 +36,15 @@ The Next.js apps use `API_INTERNAL_URL` to reach NestJS when it differs from the
 Supply it in the apps' environment at deployment.
 
 For a fresh installation, create an empty `JARVIS_DB` and run
-[db/jarvis_db.sql](db/jarvis_db.sql) as one batch, then run the
-[factory sign-in group migration](db/migrations/003_factory_sign_in_groups.sql).
+[db/jarvis_db.sql](db/jarvis_db.sql) as one batch. It includes the complete schema,
+seed data, and factory sign-in group setup.
 
 For an existing installation, apply only pending migrations in order. The
 [workflow status migration](db/migrations/001_workflow_pending_approval.sql)
 updates workflow states, and the
 [user identity migration](db/migrations/002_user_identities.sql)
 creates the global `dbo.user_identities` table or renames the existing
-`dbo.ksb_user_identities` table in place, preserving its mappings. The
-[factory sign-in group migration](db/migrations/003_factory_sign_in_groups.sql)
-adds the editable two-digit Group ID to each factory. Apply pending migrations
+`dbo.ksb_user_identities` table in place, preserving its mappings. The factory sign-in group migration adds the editable two-digit Group ID to existing installations. Apply pending migrations
 before starting the updated API. The sign-in page lists active factories with a
 Group ID configured in IT → Factories.
 
