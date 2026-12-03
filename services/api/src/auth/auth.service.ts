@@ -30,6 +30,16 @@ export interface UserSession {
 export class AuthService {
   constructor(private readonly db: DbService, private readonly jwt: JwtService) {}
 
+  async factoryGroups() {
+    const result = await (await this.db.jarvis).request().query<{ id: string; name: string }>`
+      SELECT sign_in_group_id AS id, name
+      FROM dbo.factories
+      WHERE is_active = 1 AND sign_in_group_id IS NOT NULL
+      ORDER BY name, sign_in_group_id;
+    `;
+    return result.recordset;
+  }
+
   async login(groupId: string, userId: string, password: string) {
     const loginGroup = groupId.trim();
     const loginUser = userId.trim();
@@ -74,7 +84,8 @@ export class AuthService {
       const accounts = await transaction.request().query<{ id: number; created: boolean }>`
       SET NOCOUNT ON;
       DECLARE @userId int;
-      DECLARE @created bit = 0;
+      DECLARE @created bit;
+      SET @created = 0;
       SELECT @userId = jarvis_user_id FROM dbo.user_identities WITH (UPDLOCK, HOLDLOCK)
       WHERE identity_key = ${identityKey};
 

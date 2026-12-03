@@ -1,8 +1,11 @@
 import { HUB_NAME } from "@factory_ai/ui";
 import LoginForm from "./login-form";
+import { loadFactoryGroups } from "../factory-groups";
 
 export const metadata = { title: `Sign in | ${HUB_NAME}` };
 
-export default function Login() {
-  return <LoginForm />;
+export const dynamic = "force-dynamic";
+
+export default async function Login() {
+  return <LoginForm factoryGroups={await loadFactoryGroups()} />;
 }

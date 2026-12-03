@@ -63,8 +63,9 @@
 
 .transcript { display: grid; gap: 1.75rem; }
 .turn { display: grid; gap: 1rem; }
-.userMessage, .reply { overflow-wrap: anywhere; white-space: pre-wrap; }
+.userMessage, .reply { overflow-wrap: anywhere; }
 .userMessage {
+  white-space: pre-wrap;
   justify-self: end;
   max-width: min(90%, 31rem);
   padding: 0.65rem 0.95rem;
@@ -73,9 +74,19 @@
   background: var(--ui-selected);
 }
 .userMessage p + p { margin-top: 0.4rem; color: var(--ui-muted); }
-.reply { padding-inline: 0.15rem; }
-.reply strong { display: block; margin-bottom: 0.4rem; color: var(--ui-accent); }
-.reply strong span { margin-inline-start: 0.25rem; color: var(--ui-muted); font-size: 0.77rem; font-weight: 500; }
+.reply { min-width: 0; padding-inline: 0.15rem; }
+.reply > strong { display: block; margin-bottom: 0.55rem; color: var(--ui-accent); }
+.reply > strong span { margin-inline-start: 0.25rem; color: var(--ui-muted); font-size: 0.77rem; font-weight: 500; }
+.replyContent > * + * { margin-top: 0.7rem; }
+.replyContent :is(h1, h2, h3, h4, h5, h6) { margin-bottom: 0.3rem; line-height: 1.3; }
+.replyContent :is(h1, h2) { font-size: 1.2rem; }
+.replyContent :is(h3, h4, h5, h6) { font-size: 1.05rem; }
+.replyContent p { white-space: pre-line; }
+.replyContent :is(ul, ol) { padding-inline-start: 1.4rem; }
+.replyContent li + li { margin-top: 0.25rem; }
+.replyContent blockquote { margin-inline: 0; padding-inline-start: 0.75rem; border-inline-start: 2px solid var(--ui-divider); }
+.replyContent pre { padding: 0.6rem; overflow-x: auto; border-radius: 0.5rem; background: var(--ui-surface); }
+.replyContent a { color: var(--ui-accent); text-decoration: underline; }
 .waiting { color: var(--ui-muted); }
 
 .composerForm {

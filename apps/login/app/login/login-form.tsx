@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { AppShell, Button, FormField, HUB_NAME, Panel } from "@factory_ai/ui";
 import type { Session } from "@factory_ai/types";
 import { loginDestination } from "../divisions";
-import { factoryGroups } from "../factory-groups";
+import type { FactoryGroup } from "../factory-groups";
 import { ServiceStatus } from "./ServiceStatus";
 import styles from "./login-form.module.css";
 
@@ -24,13 +24,17 @@ const capabilities = [
   },
 ] as const;
 
-export default function LoginForm({ test = false }: { test?: boolean }) {
+export default function LoginForm({ test = false, factoryGroups }: {
+  test?: boolean;
+  factoryGroups: FactoryGroup[] | null;
+}) {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [session, setSession] = useState<SignedInSession | null>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!factoryGroups?.length) return;
     setError("");
     setSubmitting(true);
     const element = event.currentTarget;
@@ -123,10 +127,10 @@ export default function LoginForm({ test = false }: { test?: boolean }) {
           <form className={styles.form} method="post" onSubmit={submit} aria-busy={submitting}>
             <div className={styles.identifiers}>
               <FormField label="Group ID">
-                <select name="groupId" defaultValue="" required>
+                <select name="groupId" defaultValue="" disabled={!factoryGroups?.length} required>
                   <option value="" disabled>Select factory</option>
-                  {factoryGroups.map(({ id, name }) => (
-                    <option key={id} value={id}>{name}</option>
+                  {factoryGroups?.map(({ id, name }) => (
+                    <option key={id} value={id}>{name} ({id})</option>
                   ))}
                 </select>
               </FormField>
@@ -137,8 +141,14 @@ export default function LoginForm({ test = false }: { test?: boolean }) {
             <FormField label="Password">
               <input name="password" type="password" autoComplete="current-password" maxLength={20} required />
             </FormField>
+            {!factoryGroups?.length && (
+              <p role="alert" className={styles.error}>
+                {factoryGroups ? "No factories are configured for sign-in. Contact IT."
+                  : "The factory list is unavailable. Refresh this page to try again."}
+              </p>
+            )}
             <ServiceStatus>
-              <Button type="submit" disabled={submitting}>
+              <Button type="submit" disabled={submitting || !factoryGroups?.length}>
                 {submitting ? "Signing in…" : "Sign in"}
               </Button>
             </ServiceStatus>

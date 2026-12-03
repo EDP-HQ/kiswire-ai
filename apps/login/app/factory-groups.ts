@@ -1,7 +1,18 @@
-export const factoryGroups = [
-  { id: "40", name: "KSB" },
-  { id: "41", name: "KCSB" },
-  { id: "42", name: "KNSB" },
-  { id: "43", name: "SDSB" },
-  { id: "48", name: "KVL" },
-] as const;
+import { authApiUrl } from "@factory_ai/auth";
+
+export type FactoryGroup = { id: string; name: string };
+
+export async function loadFactoryGroups(): Promise<FactoryGroup[] | null> {
+  try {
+    const response = await fetch(authApiUrl("/auth/factory-groups"), {
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return null;
+    const groups = await response.json();
+    return Array.isArray(groups) ? groups : null;
+  } catch {
+    return null;
+  }
+}

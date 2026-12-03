@@ -4,6 +4,13 @@ from dataclasses import dataclass, field
 import httpx
 
 
+TEXT_CONTEXT_TOKENS = 8192
+
+
+class ChatContextExceeded(Exception):
+    pass
+
+
 def ollama_settings() -> tuple[str, str]:
     return (
         os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/"),
@@ -41,6 +48,9 @@ class FactoryAgent:
         user_message = {"role": "user", "content": message}
         if images:
             user_message["images"] = images
+        options = {} if images else {"num_ctx": TEXT_CONTEXT_TOKENS}
+        if not requires_thinking and not images:
+            options["num_predict"] = 640
         # The verified session is for app authorization. Ollama only needs the prompt.
         timeout = httpx.Timeout(300.0 if requires_thinking else 180.0, connect=5.0)
         async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
@@ -54,9 +64,16 @@ class FactoryAgent:
                     ],
                     "stream": False,
                     "think": requires_thinking,
-                    **({"options": {"num_predict": 640}} if not requires_thinking and not images else {}),
+                    "options": options,
                 },
             )
+        if response.status_code == 400:
+            try:
+                error = response.json()
+            except ValueError:
+                error = None
+            if isinstance(error, dict) and "exceeds the available context size" in str(error.get("error", "")).lower():
+                raise ChatContextExceeded()
         response.raise_for_status()
         payload = response.json()
         reply = payload.get("message") if isinstance(payload, dict) else None

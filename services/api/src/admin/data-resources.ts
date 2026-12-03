@@ -48,9 +48,9 @@ const workflowInScope = (scope: string) => `EXISTS (
 export const resources: Readonly<Record<string, Resource>> = {
   factories: {
     key: id,
-    columns: "id, code, name, db_name, is_active",
-    fields: { code: required(text(10)), name: required(text(200)), db_name: text(100), ...active },
-    update: ["name", "db_name", "is_active"],
+    columns: "id, code, name, db_name, sign_in_group_id, is_active",
+    fields: { code: required(text(10)), name: required(text(200)), db_name: text(100), sign_in_group_id: text(2), ...active },
+    update: ["name", "db_name", "sign_in_group_id", "is_active"],
   },
   divisions: {
     key: id,

@@ -59,6 +59,7 @@ export class AdminDataService {
       if (field.required && !values.has(name)) throw new BadRequestException(`${name} is required`);
     }
     return this.db.transaction(async (transaction) => {
+      if (table === "factories") await this.checkFactoryGroup(transaction, values.get("sign_in_group_id"));
       const request = transaction.request();
       for (const [name, field] of Object.entries(fields)) {
         if (values.has(name)) this.bind(request, name, field, values.get(name));
@@ -90,6 +91,7 @@ export class AdminDataService {
     return this.db.transaction(async (transaction) => {
       const request = transaction.request();
       const where = this.bindKey(request, resource, key);
+      if (table === "factories") await this.checkFactoryGroup(transaction, values.get("sign_in_group_id"), Number(key));
       const assignments = [];
       for (const [name, value] of values) {
         this.bind(request, name, fields[name], value);
@@ -112,6 +114,23 @@ export class AdminDataService {
       await this.db.audit(transaction, actor, table, this.formatKey(resource, updated), "update");
       return updated;
     }).catch(this.rethrowWriteError);
+  }
+
+  private async checkFactoryGroup(transaction: sql.Transaction, groupId: unknown, factoryId = 0) {
+    if (groupId == null) return;
+    if (typeof groupId !== "string" || !/^[0-9]{2}$/.test(groupId)) {
+      throw new BadRequestException("Sign-in Group ID must be two digits.");
+    }
+    const { recordset: [owner] } = await transaction.request()
+      .input("groupId", sql.NVarChar(2), groupId)
+      .input("factoryId", sql.Int, factoryId)
+      .query<{ code: string }>(`SELECT code FROM dbo.factories WITH (UPDLOCK, HOLDLOCK, INDEX(IX_factories_sign_in_group))
+              WHERE sign_in_group_id = @groupId AND id <> @factoryId`);
+    if (owner) {
+      throw new ConflictException(
+        `Sign-in Group ID ${groupId} is assigned to factory code ${owner.code}. Clear it from that factory before assigning it here.`,
+      );
+    }
   }
 
   private getResource(table: string): Resource {

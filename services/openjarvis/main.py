@@ -11,7 +11,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.datastructures import UploadFile
 from urllib.parse import urlsplit
-from agents.base import ollama_settings
+from agents.base import ChatContextExceeded, ollama_settings
 from api_client import get_session
 from chat_attachments import FILE_LIMIT, attachment_name, read_attachment
 from collectors.db1 import router as collection_router
@@ -105,6 +105,8 @@ async def run_chat(agent, message: str, session: AgentSession, system_prompt: st
     try:
         options = {"images": images} if images else {}
         reply = await agent.run(message, session.model_dump(), system_prompt=system_prompt, **options)
+    except ChatContextExceeded:
+        raise HTTPException(413, "The message and attachments are too long for Ollama. Shorten the message or send fewer pages at a time.") from None
     except httpx.TimeoutException:
         raise HTTPException(504, "Ollama did not respond in time") from None
     except httpx.RequestError:

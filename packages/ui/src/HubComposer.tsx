@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Markdown from "react-markdown";
 import { Button } from "./Button";
 import styles from "./composer.module.css";
 
@@ -147,7 +148,7 @@ export function HubComposer() {
     const body = new FormData();
     body.set("division", division);
     body.set("message", summarizingReport
-      ? `${reportSummaryPrompt} Use only facts and actions stated in the report. Do not speculate about causes.`
+      ? `${reportSummaryPrompt} If the attachment is a blank form, template, or guide, use Markdown headings for Purpose, Key sections, and Next steps. List only sections and fields shown in the document. Use the document for facts and recorded actions. Label any inferred next steps as suggestions. Do not invent findings or speculate about causes.`
       : message.trim());
     if (reference.trim()) body.set("reference", reference.trim());
     files.forEach(file => body.append("files", file));
@@ -208,7 +209,9 @@ export function HubComposer() {
               <UserMessage {...turn} />
               <article className={styles.reply} aria-label={`JARVIS ${turn.agent} reply`}>
                 <strong>JARVIS <span>{turn.agent}</span></strong>
-                <p>{turn.reply}</p>
+                <div className={styles.replyContent}>
+                  <Markdown skipHtml disallowedElements={["img"]}>{turn.reply}</Markdown>
+                </div>
               </article>
             </div>
           ))}

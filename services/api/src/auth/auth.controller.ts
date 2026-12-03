@@ -42,6 +42,12 @@ class LoginDto {
 export class AuthController {
   constructor(private readonly auth: AuthService, private readonly config: ConfigService) {}
 
+  @Get("factory-groups")
+  @Header("Cache-Control", "no-store")
+  factoryGroups() {
+    return this.auth.factoryGroups();
+  }
+
   @Post("login")
   @HttpCode(200)
   @Header("Cache-Control", "no-store")
