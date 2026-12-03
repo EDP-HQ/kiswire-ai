@@ -45,7 +45,7 @@ export function BreakdownPreview() {
     body.set("division", "MAINTENANCE");
     body.set("message", [
       "Handle this as a machine breakdown report using the Maintenance breakdown-workflow.",
-      "Prepare a clear draft for a maintenance supervisor to review. Separate supplied facts from suggestions; do not invent causes, downtime, or repair actions.",
+      "Return a Markdown checklist for the breakdown process: report details received, facts summarized, missing information to confirm, and supervisor review items. Separate supplied facts from suggestions; do not invent causes, downtime, or repair actions.",
       `Machine ID: ${machineId || "Not provided"}`,
       `Observed at (factory local time): ${observedAt || "Not provided"}`,
       `Technician observation: ${symptom || "Not provided; inspect the supplied attachment or image if present."}`,

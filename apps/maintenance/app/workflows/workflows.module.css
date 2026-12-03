@@ -10,4 +10,9 @@
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
 .tools button, .result button { font: inherit; padding: 0.45rem 0.75rem; cursor: pointer; }
 .agentReply { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.checklist { display: grid; gap: 0.7rem; }
+.checklist h3 { margin: 0 0 0.3rem; font-size: 1rem; }
+.checklist ul { display: grid; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
+.checklist li { display: flex; gap: 0.45rem; line-height: 1.45; }
+.checklist li span { color: var(--ui-accent, currentColor); }
 
