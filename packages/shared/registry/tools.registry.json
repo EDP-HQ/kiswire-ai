@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": 1,
+  "tools": [
+    {
+      "id": "erp_lookup",
+      "access": "read_write_status",
+      "approval": {
+        "requiredFor": ["status_update"],
+        "human": true
+      },
+      "scope": {
+        "factory": "user.factory",
+        "division": "user.division",
+        "approvedTablesOnly": true,
+        "tableRegistry": "table_registry",
+        "tableRegistryFilter": { "status": "approved" },
+        "writeTargets": ["{database}.dbo.{tblName}"],
+        "writableFields": ["material_status"]
+      },
+      "audit": { "enabled": true, "destination": "record_store", "fields": ["who", "what", "when", "result"] }
+    },
+    {
+      "id": "inspection_plan_db",
+      "access": "read",
+      "approval": { "required": false },
+      "scope": {
+        "factory": "user.factory",
+        "division": "user.division",
+        "approvedTablesOnly": true,
+        "tableRegistry": "table_registry",
+        "tableRegistryFilter": { "status": "approved" }
+      },
+      "audit": { "enabled": true, "destination": "record_store", "fields": ["who", "what", "when", "result"] }
+    },
+    {
+      "id": "doc_reader",
+      "access": "read",
+      "approval": { "required": false },
+      "scope": { "factory": "user.factory", "division": "user.division" },
+      "audit": { "enabled": true, "destination": "record_store", "fields": ["who", "what", "when", "result"] }
+    },
+    {
+      "id": "notifier",
+      "access": "send",
+      "approval": {
+        "requiredFor": ["external_recipient"],
+        "human": true
+      },
+      "scope": { "factory": "user.factory", "division": "user.division" },
+      "languages": ["BM", "EN", "KO", "VI"],
+      "languageSource": "user.language",
+      "audit": { "enabled": true, "destination": "record_store", "fields": ["who", "what", "when", "result"] }
+    },
+    {
+      "id": "record_store",
+      "access": "write",
+      "approval": { "required": false },
+      "scope": { "factory": "user.factory", "division": "user.division" },
+      "audit": { "enabled": true, "destination": "record_store", "fields": ["who", "what", "when", "result"] }
+    }
+  ]
+}

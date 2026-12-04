@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kiswire.local/schemas/workflow.schema.json",
+  "title": "Factory AI workflow",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "factory", "division", "agent", "tools", "steps"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "version": { "type": "string", "minLength": 1 },
+    "department": { "type": "string", "minLength": 1 },
+    "purpose": { "type": "string", "minLength": 1 },
+    "factory": { "$ref": "#/$defs/scopeRef" },
+    "division": { "$ref": "#/$defs/scopeRef" },
+    "agent": { "type": "string", "minLength": 1 },
+    "trigger": { "type": "object", "required": ["type", "source", "event"], "properties": { "type": { "type": "string" }, "source": { "type": "string" }, "event": { "type": "string" }, "payload": { "type": "array", "items": { "type": "string" } } }, "additionalProperties": false },
+    "ownerRole": { "type": "string", "minLength": 1 },
+    "approverRole": { "type": "string", "minLength": 1 },
+    "agents": { "type": "array", "items": { "type": "object", "required": ["id", "role", "tools"], "properties": { "id": { "type": "string" }, "role": { "type": "string" }, "tools": { "type": "array", "uniqueItems": true, "items": { "type": "string" } } }, "additionalProperties": true } },
+    "humanGates": { "type": "array", "items": { "type": "object", "required": ["id", "role", "task"], "properties": { "id": { "type": "string" }, "role": { "type": "string" }, "task": { "type": "string" } }, "additionalProperties": true } },
+    "governance": { "type": "object" },
+    "tools": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "extra": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "remove": { "type": "array", "uniqueItems": true, "items": { "type": "string", "enum": ["erp_lookup", "inspection_plan_db", "doc_reader", "notifier", "record_store"] } }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/toolStep" },
+          { "$ref": "#/$defs/agentStep" },
+          { "$ref": "#/$defs/approvalStep" },
+          { "$ref": "#/$defs/conditionStep" },
+          { "$ref": "#/$defs/endStep" }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "scopeRef": {
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        { "type": "object", "required": ["from"], "properties": { "from": { "type": "string", "enum": ["user.factory", "user.division"] } }, "additionalProperties": false }
+      ]
+    },
+    "baseStep": { "type": "object", "required": ["id", "type"], "properties": { "id": { "type": "string", "minLength": 1 }, "type": { "type": "string" } } },
+    "toolStep": {
+      "allOf": [
+        { "$ref": "#/$defs/baseStep" },
+        { "properties": { "type": { "const": "tool" }, "tool": { "type": "string", "minLength": 1 }, "input": { "type": "object" }, "onSuccess": { "type": "string" }, "onFailure": { "type": "string" } }, "required": ["tool"] }
+      ],
+      "unevaluatedProperties": false
+    },
+    "agentStep": {
+      "allOf": [
+        { "$ref": "#/$defs/baseStep" },
+        { "properties": { "type": { "const": "agent" }, "agent": { "type": "string", "minLength": 1 }, "input": { "type": "object" }, "onSuccess": { "type": "string" }, "onFailure": { "type": "string" } }, "required": ["agent"] }
+      ],
+      "unevaluatedProperties": false
+    },
+    "approvalStep": {
+      "allOf": [
+        { "$ref": "#/$defs/baseStep" },
+        { "properties": { "type": { "const": "approval" }, "approver": { "type": "string", "minLength": 1 }, "action": { "type": "string", "minLength": 1 }, "onApproved": { "type": "string" }, "onRejected": { "type": "string" } }, "required": ["approver", "action"] }
+      ],
+      "unevaluatedProperties": false
+    },
+    "conditionStep": {
+      "allOf": [
+        { "$ref": "#/$defs/baseStep" },
+        { "properties": { "type": { "const": "condition" }, "expression": { "type": "string", "minLength": 1 }, "then": { "type": "string" }, "else": { "type": "string" } }, "required": ["expression", "then", "else"] }
+      ],
+      "unevaluatedProperties": false
+    },
+    "endStep": { "type": "object", "additionalProperties": false, "required": ["id", "type"], "properties": { "id": { "type": "string", "minLength": 1 }, "type": { "const": "end" }, "result": { "type": "string", "enum": ["success", "rejected", "failure"] } } }
+  }
+}

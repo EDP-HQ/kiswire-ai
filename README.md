@@ -21,11 +21,23 @@
     pnpm dev:4020       # IT app only (port 4020)
     pnpm dev:api        # NestJS API
     pnpm dev:ai         # OpenJarvis (python)
-    pnpm new:division   # add another division app (4007-4019)
+    pnpm new:division   # add another division app (4007-4019) with workflow template
 
 Use `pnpm dev:4000` or `pnpm dev:4020` when you want to run only the login
 or IT app. Run `pnpm dev` to start every Next.js app together. The API and
 OpenJarvis run separately with `pnpm dev:api` and `pnpm dev:ai`.
+
+## Shared workflow tools
+
+`packages/shared/registry/tools.registry.json` defines the five standard tools
+once for all workflows. Workflow definitions reference tools by ID and may list
+extra tools or remove standard tools. The shared
+`workflow.schema.json` describes the required factory, division, agent, and
+workflow step types. `pnpm new:division` seeds the new division with the
+incoming inspection workflow template; it does not duplicate the tool registry.
+The Quality app on port 4004 reads the shared Incoming QC definition on its
+Workflows page. Publishing an executable workflow still uses the NestJS workflow
+API and its JARVIS database versioning and approval process.
 
 ## NestJS API
 

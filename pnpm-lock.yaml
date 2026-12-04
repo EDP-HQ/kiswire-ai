@@ -237,6 +237,9 @@ importers:
       '@factory_ai/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@factory_ai/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@factory_ai/types':
         specifier: workspace:*
         version: link:../../packages/types
