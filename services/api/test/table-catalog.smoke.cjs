@@ -17,7 +17,7 @@ const { TableCatalogService } = fixtureModule.exports;
 async function main() {
   const table = { id: 1, name: "tblMBuyer", kind: "table", schemaName: "dbo",
     databaseName: "ksbcimdb", createdAt: "2009-01-01 00:00:00.000", columns: ["BuyerCode", "BuyerName"] };
-  const draft = { factories: [], divisions: [7], reason: "Buyer master; factory usage unknown." };
+  const draft = { factories: [], divisions: [7], roles: [], reason: "Buyer master; factory usage unknown." };
   const items = new Map();
   const actions = [];
   let modelCalls = 0;
@@ -26,6 +26,7 @@ async function main() {
     const statement = strings.join("?");
     if (statement.includes("FROM dbo.factories")) return { recordset: [{ id: 2, code: "KSB", name: "KSB" }] };
     if (statement.includes("FROM dbo.divisions")) return { recordset: [{ id: 7, code: "FINANCE", name: "Finance" }] };
+    if (statement.includes("FROM dbo.roles")) return { recordset: [{ id: 4, code: "division_viewer", name: "Division viewer" }] };
     if (statement.includes("FROM dbo.audit_log")) return { recordset: [] };
     if (/SELECT object_key/.test(statement)) return { recordset: [...items.values()] };
     if (statement.includes("INSERT INTO dbo.it_catalog_classifications")) {
@@ -61,9 +62,11 @@ async function main() {
     const run = new URL(url).pathname.split("/").pop();
     const input = service.source(run, options.headers.Authorization);
     assert.deepEqual(input.tables[0].columns, ["BuyerCode", "BuyerName"]);
+    assert.equal(input.tables[0].database, "ksbcimdb");
+    assert.deepEqual(input.roles.map(role => role.code), ["division_viewer"]);
     assert.throws(() => service.source(run, options.headers.Authorization));
     return { ok: true, json: async () => ({ items: [
-      { index: 0, ...draft, divisions: malformed ? [999] : draft.divisions },
+      { index: 0, ...draft, roles: malformed ? [999] : draft.roles },
     ] }) };
   };
   try {
@@ -75,7 +78,11 @@ async function main() {
     assert.equal(batch.saved, 1);
     assert.equal((await service.list()).items[0].runId, batch.runId);
     assert.deepEqual((await service.list()).items[0].draft, draft);
-    const reviewed = { factories: [2], divisions: [7], reason: "Confirmed on pilot." };
+    const oldDraft = { factories: [], divisions: [7], reason: draft.reason };
+    items.get(key).draft = JSON.stringify(oldDraft);
+    assert.deepEqual((await service.list()).items[0].draft, draft);
+    const reviewed = { factories: [2], divisions: [7], roles: [4], reason: "Confirmed on pilot." };
+    await assert.rejects(service.review(key, 1, { ...reviewed, roles: [999] }, 1), error => error.getStatus() === 400);
     await service.review(key, 1, reviewed, 1);
     await assert.rejects(service.review(key, 1, reviewed, 1), error => error.getStatus() === 409);
     assert.equal((await service.classify([key], 1)).saved, 0);

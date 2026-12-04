@@ -3,10 +3,15 @@ import { ConfigService } from "@nestjs/config";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { CatalogObject, DbService } from "../db/db.service";
 
-type Tag = { factories: number[]; divisions: number[]; reason: string };
+type Tag = { factories: number[]; divisions: number[]; roles: number[]; reason: string };
 type Choice = { id: number; code: string; name: string };
 type Stored = { object_key: string; draft_run_id: string; draft: string; reviewed: string | null; version: number };
-type Choices = { factories: Choice[]; divisions: Choice[] };
+type Choices = { factories: Choice[]; divisions: Choice[]; roles: Choice[] };
+
+function storedTag(json: string): Tag {
+  const tag = JSON.parse(json) as Omit<Tag, "roles"> & { roles?: number[] };
+  return { ...tag, roles: tag.roles ?? [] };
+}
 
 function readIds(value: unknown, choices: Choice[], strict: boolean) {
   if (!Array.isArray(value) || value.length > 128) throw new Error("Invalid tags");
@@ -16,9 +21,14 @@ function readIds(value: unknown, choices: Choice[], strict: boolean) {
 }
 function readTag(input: unknown, choices: Choices, strict: boolean): Tag {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Invalid classification");
-  const { factories, divisions, reason } = input as Record<string, unknown>;
+  const { factories, divisions, roles, reason } = input as Record<string, unknown>;
   if (typeof reason !== "string" || !reason.trim() || reason.length > 600) throw new Error("Invalid reason");
-  return { factories: readIds(factories, choices.factories, strict), divisions: readIds(divisions, choices.divisions, strict), reason: reason.trim() };
+  return {
+    factories: readIds(factories, choices.factories, strict),
+    divisions: readIds(divisions, choices.divisions, strict),
+    roles: readIds(roles, choices.roles, strict),
+    reason: reason.trim(),
+  };
 }
 
 @Injectable()
@@ -54,11 +64,12 @@ export class TableCatalogService {
 
   private async choices(): Promise<Choices> {
     const pool = await this.db.jarvis;
-    const [factories, divisions] = await Promise.all([
+    const [factories, divisions, roles] = await Promise.all([
       pool.request().query<Choice>`SELECT id, code, name FROM dbo.factories WHERE is_active = 1 ORDER BY name`,
       pool.request().query<Choice>`SELECT id, code, name FROM dbo.divisions WHERE is_active = 1 ORDER BY name`,
+      pool.request().query<Choice>`SELECT id, code, COALESCE(NULLIF(description, ''), code) AS name FROM dbo.roles ORDER BY code`,
     ]);
-    return { factories: factories.recordset, divisions: divisions.recordset };
+    return { factories: factories.recordset, divisions: divisions.recordset, roles: roles.recordset };
   }
 
   private async saved() {
@@ -83,8 +94,8 @@ export class TableCatalogService {
         const row = saved.get(key);
         return { key, name: o.name, schemaName: o.schemaName, databaseName: o.databaseName,
           runId: row?.draft_run_id ?? null,
-          draft: row ? JSON.parse(row.draft) as Tag : null,
-          reviewed: row?.reviewed ? JSON.parse(row.reviewed) as Tag : null, version: row?.version ?? 0 };
+          draft: row ? storedTag(row.draft) : null,
+          reviewed: row?.reviewed ? storedTag(row.reviewed) : null, version: row?.version ?? 0 };
       }),
     };
   }
@@ -164,7 +175,7 @@ export class TableCatalogService {
     const choices = await this.choices();
     let reviewed: Tag;
     try { reviewed = readTag(tags, choices, true); }
-    catch { throw new BadRequestException("Use active factory and division tags and provide a review note."); }
+    catch { throw new BadRequestException("Use valid factory, division and role tags and provide a review note."); }
     return this.db.transaction(async transaction => {
       const result = await transaction.request().query<{ draft_run_id: string }>`
         UPDATE dbo.it_catalog_classifications
@@ -174,7 +185,7 @@ export class TableCatalogService {
       `;
       const saved = result.recordset[0];
       if (!saved) throw new ConflictException("This review changed. Refresh before saving.");
-      const note = JSON.stringify({ objectKey: key, version: version + 1, factories: reviewed.factories, divisions: reviewed.divisions });
+      const note = JSON.stringify({ objectKey: key, version: version + 1, ...reviewed });
       await transaction.request().query`
         INSERT INTO dbo.audit_log (user_id, entity, entity_id, action, detail)
         VALUES (${actor}, 'table_catalog', ${saved.draft_run_id}, 'reviewed', ${note});

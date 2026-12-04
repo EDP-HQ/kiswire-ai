@@ -24,12 +24,15 @@ class FakeClient:
         points.append(url)
         if url.endswith("/source"):
             assert kwargs["headers"] == {"Authorization": "Bearer sample-capability"}
-            data = {"factories": [], "divisions": [], "tables": [{"index": 0, "columns": ["BuyerCode"]}]}
+            data = {"factories": [], "divisions": [], "roles": [{"id": 4, "code": "division_viewer"}],
+                    "tables": [{"index": 0, "columns": ["BuyerCode"]}]}
         else:
             assert "Authorization" not in kwargs.get("headers", {})
             assert kwargs["json"]["model"] == "mock-model"
-            assert json.loads(kwargs["json"]["messages"][1]["content"])["tables"][0]["columns"] == ["BuyerCode"]
-            data = {"message": {"content": '{"items":[{"index":0,"factories":[],"divisions":[],"reason":"Unknown"}]}'}}
+            source = json.loads(kwargs["json"]["messages"][1]["content"])
+            assert source["tables"][0]["columns"] == ["BuyerCode"]
+            assert source["roles"] == [{"id": 4, "code": "division_viewer"}]
+            data = {"message": {"content": '{"items":[{"index":0,"factories":[],"divisions":[],"roles":[],"reason":"Unknown"}]}'}}
         return httpx.Response(200, json=data, request=httpx.Request("POST", url))
 httpx.AsyncClient = FakeClient
 async def main():
@@ -38,6 +41,7 @@ async def main():
     except HTTPException as e: assert e.status_code == 401
     else: raise AssertionError("Missing capability was accepted")
     got = await env["classify_tables"](run, types.SimpleNamespace(credentials="sample-capability"))
+    assert got["items"][0]["roles"] == []
     assert got["items"][0]["reason"] == "Unknown"
     assert points == [f"http://127.0.0.1:9000/table-catalog/internal/{run}/source", "http://127.0.0.1:11434/api/chat"]
 asyncio.run(main())

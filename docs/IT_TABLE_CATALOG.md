@@ -2,18 +2,18 @@
 
 ## Scope and launch checks
 
-The catalog reads visible **tables** from the one configured DB1 collection connection. Views and other databases are not classified automatically. The read-only login is reused; no table row values are read or sent to the model. Factory and division tags describe use, not permissions. An empty list means Unknown. Example tags are suggestions, not verified assignments.
+The catalog reads visible **tables** from the configured DB1 collection connection and displays the database name reported by SQL Server. IT Admins can filter by database, factory, division, role and review status. The collector uses the dedicated read-only login and sends only metadata to the local model. Factory, division and role tags describe potential use. They have no effect on access. An empty list displays as Unknown.
 
 For an existing JARVIS database, review and apply migration `004_it_catalog_classifications.sql` under the normal DBA change process. Fresh installs get the table from `db/jarvis_db.sql`. Start NestJS, OpenJarvis, the local Ollama model, and the IT web app. Open **IT → Table Catalog** as a global IT admin.
 
 ## From click to saved record
 
-1. **Next.js**: `apps/it/app/table-catalog/Catalog.tsx` lists visible tables, filters by name/status/factory/division, and submits selected or matching unclassified tables at most six at a time. `apps/it/app/api/table-catalog/route.ts` checks cookie and origin and proxies to NestJS.
+1. **Next.js**. `apps/it/app/table-catalog/Catalog.tsx` lists visible tables and submits selected or matching unclassified tables at most six at a time. `apps/it/app/api/table-catalog/route.ts` checks cookie and origin and proxies to NestJS.
 2. **NestJS access**: `services/api/src/collection/table-catalog.controller.ts` requires a global IT admin for list/classify/review. Batch input is validated. Python receives a short-lived single-use capability, not the IT user's token.
-3. **NestJS collection**: `services/api/src/db/db.service.ts` reads only SQL system-catalog metadata, with a maximum of 16 column names per table for the model. `services/api/src/collection/table-catalog.service.ts` matches the source signature, loads active factory/division choices from JARVIS_DB, and records the batch start in `audit_log`.
+3. **NestJS collection**. `services/api/src/db/db.service.ts` reads SQL system-catalog metadata, with a maximum of 16 column names per table for the model. `services/api/src/collection/table-catalog.service.ts` matches the source signature, loads factory, division and role choices from JARVIS_DB, and records the batch start in `audit_log`.
 4. **Python / OpenJarvis**: `services/openjarvis/main.py` wires `collectors/table_catalog.py`. Python exchanges the capability for the metadata and sends it to the configured **loopback** Ollama endpoint. It logs the same run ID at model start, completion, or failure, with no prompt, credential, or source values.
 5. **NestJS validation and save**: The API requires one result per table and validates each proposed ID. A malformed batch saves nothing. A successful batch saves drafts and its completion event in one transaction in JARVIS_DB. A later run skips saved drafts rather than replacing them. If the browser disconnects, refresh and resume the unclassified list.
-6. **IT review**: The UI separately saves edited tags as the reviewed result. The original AI draft remains. NestJS validates tags again, checks the edit version, and records who saved the reviewed version in the existing audit log. No source data is changed.
+6. **IT review**. Global IT Admins can edit factory, division and role tags and the review note. The source database comes from the collected metadata. The original AI draft is retained. NestJS validates tags, checks the edit version and records edits in the audit log. Older drafts and reviews display Unknown for roles until an admin adds role tags.
 
 ## Audit lookup
 

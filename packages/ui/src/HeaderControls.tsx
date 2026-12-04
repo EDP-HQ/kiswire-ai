@@ -104,7 +104,9 @@ export function AccountControl({ user }: { user?: string }) {
 
   return (
     <details className={styles.headerControl} ref={disclosure} onKeyDown={dismissWithKeyboard}>
-      <summary ref={trigger} className={styles.accountTrigger}>Account</summary>
+      <summary className={styles.iconTrigger} ref={trigger} aria-label="Account" title="Account">
+        <span className={styles.accountIcon} aria-hidden="true" />
+      </summary>
       <section className={styles.headerPanel} aria-label="Account">
         {user && <p className={styles.accountName}>{user}</p>}
         <button type="button" onClick={logOut} disabled={pending}>{pending ? "Logging out…" : "Log out"}</button>
