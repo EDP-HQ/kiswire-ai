@@ -4,6 +4,8 @@
   "packageManager": "pnpm@9.12.0",
   "scripts": {
     "dev": "turbo run dev --filter=./apps/*",
+    "dev:4000": "pnpm --filter @factory_ai/login dev",
+    "dev:4020": "pnpm --filter @factory_ai/it dev",
     "dev:api": "pnpm --filter @factory_ai/api dev",
     "build": "turbo run build",
     "lint": "turbo run lint",

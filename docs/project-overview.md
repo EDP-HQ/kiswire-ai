@@ -17,7 +17,11 @@ Division staff use the apps for their own areas. Workflow editors prepare drafts
 | [SQL Server setup](../db) | Schema and migrations for `JARVIS_DB`, which stores user profiles, role grants, workflow versions, and audit records | — |
 | [Shared packages](../packages) | Authentication helpers, UI components, types, and TypeScript configuration | — |
 
-The repository uses pnpm workspaces and Turborepo. See the [root README](../README.md) for the port assigned to each app, environment settings, startup commands, and database setup.
+The repository uses pnpm workspaces and Turborepo. From the repository root,
+run `pnpm dev` to start all Next.js apps, `pnpm dev:4000` to start only Login,
+or `pnpm dev:4020` to start only IT. The API and OpenJarvis use the separate
+commands `pnpm dev:api` and `pnpm dev:ai`. See the [root README](../README.md)
+for environment settings, ports, and database setup.
 
 ## Current capabilities
 

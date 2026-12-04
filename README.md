@@ -16,10 +16,16 @@
 ## Start
     cp .env.example .env
     pnpm install
-    pnpm dev            # all Next.js apps
+    pnpm dev            # all Next.js apps (not the API or AI service)
+    pnpm dev:4000       # login app only (port 4000)
+    pnpm dev:4020       # IT app only (port 4020)
     pnpm dev:api        # NestJS API
     pnpm dev:ai         # OpenJarvis (python)
     pnpm new:division   # add another division app (4007-4019)
+
+Use `pnpm dev:4000` or `pnpm dev:4020` when you want to run only the login
+or IT app. Run `pnpm dev` to start every Next.js app together. The API and
+OpenJarvis run separately with `pnpm dev:api` and `pnpm dev:ai`.
 
 ## NestJS API
 
