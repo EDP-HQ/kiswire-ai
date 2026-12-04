@@ -6,7 +6,7 @@
   "department": "Quality",
   "purpose": "Ensure only conforming raw materials enter production",
   "factory": { "from": "user.factory" },
-  "division": "quality",
+  "division": "QUALITY",
   "agent": "incoming_qc_coordinator",
   "tools": { "extra": [], "remove": [] },
   "trigger": {
@@ -18,6 +18,12 @@
   "ownerRole": "QC Inspector",
   "approverRole": "QC Manager",
   "agents": [
+    {
+      "id": "incoming_qc_coordinator",
+      "role": "Coordinate the incoming inspection workflow",
+      "tools": [],
+      "instructions": ["Run the stages in order, enforce approval gates, and keep the workflow within the shared tool permissions."]
+    },
     {
       "id": "intake_agent",
       "role": "Verify the delivery against the PO",
@@ -31,7 +37,7 @@
       "id": "sampling_agent",
       "role": "Quarantine the material and create the inspection task",
       "tools": ["erp_lookup", "inspection_plan_db", "notifier"],
-      "steps": ["Set material status to Pending QC and location to Quarantine", "Look up the inspection plan for item and supplier", "Calculate sample size from AQL level and lot size", "Create inspection task for the QC Inspector"],
+      "steps": ["Set material status to Pending QC", "Flag the lot for physical quarantine without writing other ERP fields", "Look up the inspection plan for item and supplier", "Calculate sample size from AQL level and lot size", "Prepare inspection task details for the QC Inspector"],
       "outputSchema": { "status": "Pending QC", "sample_size": "integer", "parameters": "array of {name, spec, tolerance, method}", "task_id": "string" },
       "next": "inspector_gate"
     },

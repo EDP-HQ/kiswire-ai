@@ -63,6 +63,26 @@ export class CreateWorkflowDto extends SaveVersionDto {
   factoryId?: number | null;
 }
 
+export class RequestWorkflowDto extends VersionNoteDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(50)
+  code: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  name: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  description?: string | null;
+
+  @IsObject()
+  definition: Record<string, unknown>;
+}
+
 export class UpdateWorkflowDto {
   @ValidateIf((_, value) => value !== undefined)
   @IsString()

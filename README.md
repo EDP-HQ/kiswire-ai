@@ -32,12 +32,23 @@ OpenJarvis run separately with `pnpm dev:api` and `pnpm dev:ai`.
 `packages/shared/registry/tools.registry.json` defines the five standard tools
 once for all workflows. Workflow definitions reference tools by ID and may list
 extra tools or remove standard tools. The shared
-`workflow.schema.json` describes the required factory, division, agent, and
-workflow step types. `pnpm new:division` seeds the new division with the
+`workflow.schema.json` is the standard format for every workflow JSON, and
+`workflow.template.json` is the starting point for new app workflows. Each JSON
+requires metadata, factory and division scope, a trigger, tool adjustments,
+agents, steps, and governance. Workflow specific forms, human gates, and
+checklists are optional. `pnpm new:division` seeds the new division with the
 incoming inspection workflow template; it does not duplicate the tool registry.
-The Quality app on port 4004 reads the shared Incoming QC definition on its
+The Quality app on port 4004 reads its local Incoming QC definition on its
 Workflows page. Publishing an executable workflow still uses the NestJS workflow
 API and its JARVIS database versioning and approval process.
+The Maintenance app on port 4001 reads the shared machine-breakdown checklist
+and standard tool registry. Its agent produces a draft; supervisor approval
+remains outside the form.
+The local Machine Breakdown definition and form live in
+`apps/maintenance/app/workflows/agent-machine-breakdown.workflows/`. The
+`/workflows` page lets division members request definitions, shows their
+approval status, and lets authorized approvers publish them. A published
+Machine Breakdown workflow opens from the Maintenance app navigation.
 
 ## NestJS API
 

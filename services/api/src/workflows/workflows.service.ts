@@ -4,7 +4,7 @@ import {
 import * as sql from "mssql";
 import { UserSession } from "../auth/auth.service";
 import { DbService } from "../db/db.service";
-import { CreateWorkflowDto, NewDraftDto, SaveVersionDto, UpdateWorkflowDto } from "./workflow.dto";
+import { CreateWorkflowDto, NewDraftDto, RequestWorkflowDto, SaveVersionDto, UpdateWorkflowDto } from "./workflow.dto";
 
 interface WorkflowScope {
   division_id: number;
@@ -25,6 +25,7 @@ interface Version {
   definition: string;
   status: string;
   published_at: Date | null;
+  created_by: number;
 }
 
 @Injectable()
@@ -91,6 +92,36 @@ export class WorkflowsService {
     });
   }
 
+  async request(user: UserSession, body: RequestWorkflowDto) {
+    if (!this.canRequest(user)) throw new ForbiddenException("A scoped division role is required to request a workflow");
+    const scope = { division_id: user.divisionId as number, factory_id: user.factoryId };
+    const code = body.code.trim();
+    const name = body.name.trim();
+    if (!code || !name) throw new BadRequestException("Code and name are required");
+
+    return this.db.transaction(async (transaction) => {
+      const result = await transaction.request().query<{ id: number }>`
+        INSERT INTO dbo.workflows (code, name, description, division_id, factory_id, created_by)
+        OUTPUT INSERTED.id
+        VALUES (${code}, ${name}, ${body.description ?? null}, ${scope.division_id}, ${scope.factory_id}, ${user.sub})
+      `;
+      const { id } = result.recordset[0];
+      await this.insertVersion(transaction, id, 1, user.sub, JSON.stringify(body.definition), body.changeNote ?? "Workflow request");
+      await transaction.request().query`
+        UPDATE dbo.workflow_versions SET status = 'pending_approval'
+        WHERE workflow_id = ${id} AND version_no = 1
+      `;
+      await this.db.audit(transaction, user.sub, "workflow", id, "request");
+      return { id, version_no: 1, status: "pending_approval" as const };
+    }).catch((error: unknown) => {
+      if (typeof error === "object" && error && "number" in error) {
+        if (error.number === 2627 || error.number === 2601) throw new ConflictException("Workflow code already exists");
+        if (error.number === 547) throw new BadRequestException("Invalid factory or division scope");
+      }
+      throw error;
+    });
+  }
+
   async update(user: UserSession, id: number, body: UpdateWorkflowDto) {
     const name = body.name?.trim();
     if (name === "") throw new BadRequestException("Name is required");
@@ -114,7 +145,7 @@ export class WorkflowsService {
     const result = await pool.request().query`
       SELECT version_no, status, change_note, created_by, created_at, approved_by, approved_at, published_at
       FROM dbo.workflow_versions
-      WHERE workflow_id = ${id} AND (${includeUnpublished} = 1 OR published_at IS NOT NULL)
+      WHERE workflow_id = ${id} AND (${includeUnpublished} = 1 OR published_at IS NOT NULL OR created_by = ${user.sub})
       ORDER BY version_no DESC
     `;
     return result.recordset;
@@ -126,7 +157,7 @@ export class WorkflowsService {
     const workflow = await this.findWorkflow(pool.request(), id);
     if (!this.canView(user, workflow)) throw new NotFoundException("Workflow not found");
     const row = await this.findVersion(pool.request(), id, version);
-    if (!row.published_at && !this.canReview(user, workflow)) throw new NotFoundException("Version not found");
+    if (!row.published_at && !this.canReview(user, workflow) && row.created_by !== user.sub) throw new NotFoundException("Version not found");
     return { ...row, definition: JSON.parse(row.definition) };
   }
 
@@ -243,7 +274,7 @@ export class WorkflowsService {
   private async findVersion(request: sql.Request, id: number, version: number): Promise<Version> {
     this.validateId(version);
     const result = await request.query<Version>`
-      SELECT version_no, definition, status, published_at
+      SELECT version_no, definition, status, published_at, created_by
       FROM dbo.workflow_versions WHERE workflow_id = ${id} AND version_no = ${version}
     `;
     const row = result.recordset[0];
@@ -294,6 +325,15 @@ export class WorkflowsService {
       return matchesRole && (divisionId === null || divisionId === workflow.division_id) &&
         (factoryId === null || factoryId === workflow.factory_id);
     });
+  }
+
+  private canRequest(user: UserSession): boolean {
+    if (user.divisionId === null) return false;
+    return user.scopes.some(({ role, divisionId, factoryId }) =>
+      ["division_viewer", "division_editor", "division_approver"].includes(role) &&
+      (divisionId ?? user.divisionId) === user.divisionId &&
+      (factoryId === null || factoryId === user.factoryId),
+    );
   }
 
   private canPublish(user: UserSession, workflow: WorkflowScope): boolean {

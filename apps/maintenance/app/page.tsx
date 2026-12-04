@@ -7,6 +7,7 @@ export default function Home() {
       <h1>Maintenance Dashboard</h1>
       <ModuleLinks aria-label="Maintenance modules">
         <Link href="/workflows"><strong>Workflows</strong></Link>
+        <Link href="/agent-machine-breakdown.workflows"><strong>Machine Breakdown</strong></Link>
       </ModuleLinks>
     </AppShell>
   );

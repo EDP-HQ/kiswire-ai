@@ -1,5 +1,5 @@
 import { AppShell } from "@factory_ai/ui";
-import workflow from "@factory_ai/shared/registry/example.incoming-inspection.workflow.json";
+import workflow from "./incoming_qc.workflow.json";
 import registry from "@factory_ai/shared/registry/tools.registry.json";
 
 export default function Workflows() {
