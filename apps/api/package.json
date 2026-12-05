@@ -4,7 +4,9 @@
   "main": "src/index.ts",
   "scripts": {
     "start": "ts-node src/index.ts",
-    "dev": "node --watch -r ./dev-env.cjs -r ts-node/register src/index.ts"
+    "dev": "node --watch -r ./dev-env.cjs -r ts-node/register src/index.ts",
+    "migrate:jarvis-ai": "node -r ./dev-env.cjs -r ts-node/register scripts/import-jarvis-ai.ts",
+    "index:db1-catalog": "node -r ./dev-env.cjs -r ts-node/register scripts/index-db1-catalog.ts"
   },
   "dependencies": {
     "@fastify/cors": "^9.0.1",

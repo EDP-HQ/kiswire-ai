@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -7,10 +8,13 @@ OLLAMA_API = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/") 
 MODEL = os.getenv("DEFAULT_LLM_MODEL", "qwen3:4b-instruct")
 
 
-def ringkaskan_isu(rekod_list: list, db_asal: str = "db1") -> str:
+def summarize_db1(metadata: dict) -> str:
+    facts = {field: metadata[field] for field in ("visible", "scanned", "inaccessible", "failed", "totals")}
     prompt = (
-        f"Ringkaskan rekod dari {db_asal} dalam satu ayat Bahasa Melayu. "
-        f"Kekalkan nama stesen dan tempoh jika dinyatakan. Rekod: {json.dumps(rekod_list, ensure_ascii=False)}"
+        "Terangkan batas liputan imbasan metadata SQL Server ini dalam satu ayat Bahasa Melayu, maksimum 25 perkataan. "
+        "Jika liputan separa, nyatakan bahawa kesimpulan hanya mewakili pangkalan data yang dapat diimbas. "
+        "Akhiri ayat dengan noktah. Jangan tulis angka atau membuat kesimpulan tentang kandungan jadual. "
+        f"Fakta: {json.dumps(facts, ensure_ascii=False)}"
     )
     request = Request(
         OLLAMA_API,
@@ -35,4 +39,18 @@ def ringkaskan_isu(rekod_list: list, db_asal: str = "db1") -> str:
     summary = message.get("content") if isinstance(message, dict) else None
     if not isinstance(summary, str) or not summary.strip():
         raise RuntimeError(f"Ollama tidak memulangkan ringkasan untuk {MODEL}.")
-    return summary.strip()
+    totals = facts["totals"]
+    agent = metadata["agent"]
+    measured = (
+        f"{facts['scanned']} daripada {facts['visible']} pangkalan data diimbas. "
+        f"{facts['inaccessible']} tidak tersedia kepada pembaca DB1 dan {facts['failed']} gagal diimbas. "
+        f"Objek yang kelihatan: {totals['tables']} jadual, {totals['views']} view, "
+        f"{totals['functions']} fungsi dan {totals['procedures']} prosedur tersimpan. "
+        f"Penugasan PostgreSQL meliputi {len(agent['assignedDatabases'])} pangkalan data; "
+        f"{agent['scannedAssigned']} diimbas. Katalog mempunyai {agent['classifications']} klasifikasi, "
+        f"termasuk {agent['reviewed']} yang mempunyai hasil semakan."
+    )
+    commentary = re.match(r"[^.!?\d]{1,240}[.!?](?=\s|$)", " ".join(summary.split()))
+    if commentary:
+        return f"{measured} {commentary.group()}"
+    return measured

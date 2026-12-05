@@ -5,49 +5,58 @@ import sys
 import time
 from urllib.request import Request, urlopen
 
-from summarizer import MODEL, ringkaskan_isu
+from summarizer import MODEL, summarize_db1
 
 
-def record_summary(outcome: str, plant: str, started: float) -> bool:
+def call_hub(path: str, payload: dict | None = None, timeout: int = 8):
     token = os.getenv("KISWIRE_AGENT_TOKEN")
     if not token:
-        return False
+        raise RuntimeError("KISWIRE_AGENT_TOKEN belum dikonfigurasi.")
     base = os.getenv("KISWIRE_API_URL", "http://127.0.0.1:9000").rstrip("/")
-    payload = {"outcome": outcome, "plant": plant, "model": MODEL, "duration": round((time.monotonic() - started) * 1000)}
     request = Request(
-        base + "/internal/ai/transactions", data=json.dumps(payload).encode(),
+        f"{base}/internal/ai/{path}", data=json.dumps(payload).encode() if payload is not None else None,
         headers={"Content-Type": "application/json", "Authorization": "Bearer " + token},
     )
     try:
-        with urlopen(request, timeout=8) as response:
-            return response.status == 204
-    except OSError:
-        return False
+        with urlopen(request, timeout=timeout) as response:
+            return None if response.status == 204 else json.load(response)
+    except (OSError, ValueError) as error:
+        raise RuntimeError(f"Permintaan {path} gagal: {error}") from error
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Kiswire Factory AI Hub collector")
-    parser.add_argument("--once", action="store_true", help="Uji Ollama sekali dan keluar")
+    parser.add_argument("--once", action="store_true", help="Analisis metadata DB1 sekali dan keluar")
     args = parser.parse_args()
     plant = os.getenv('PLANT_ID', 'KLG-01')
     print(f"Kiswire Factory AI Hub collector started for {plant}")
 
-    # The startup probe only sends a synthetic record.
-    sample = [{"stesen": "4001", "isu": "Tali sawat berhenti", "tempoh_minit": 3}]
     started = time.monotonic()
     outcome = "success"
     try:
-        summary = ringkaskan_isu(sample, "ujian sintetik")
+        metadata = call_hub("db1-metadata", timeout=90)
+        summary = summarize_db1(metadata)
+        call_hub("db1-analysis", {"metadata": metadata, "summary": summary, "model": MODEL})
+        agent = metadata["agent"]
+        print(f"[PostgreSQL] {agent['code']}: {agent['activeAssignments']} penugasan aktif, "
+              f"{agent['classifications']} klasifikasi, {agent['scannedAssigned']}/{len(agent['assignedDatabases'])} "
+              "pangkalan data yang ditugaskan diimbas.")
+        print(f"[DB1] {metadata['scanned']}/{metadata['visible']} pangkalan data diimbas.")
         print(f"[OLLAMA] {MODEL}: {summary}")
     except RuntimeError as error:
         print(f"[OLLAMA] {error}", file=sys.stderr)
         outcome = "error"
 
-    recorded = record_summary(outcome, plant, started)
-    if recorded:
+    try:
+        call_hub("transactions", {
+            "outcome": outcome, "plant": plant, "model": MODEL,
+            "duration": round((time.monotonic() - started) * 1000),
+        })
         print("[AUDIT] AI transaction recorded.")
-    else:
-        print("[AUDIT] AI transaction could not be recorded.", file=sys.stderr)
+        recorded = True
+    except RuntimeError as error:
+        print(f"[AUDIT] {error}", file=sys.stderr)
+        recorded = False
     if args.once:
         return 0 if outcome == "success" and recorded else 1
 

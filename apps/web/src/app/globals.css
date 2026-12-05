@@ -37,3 +37,22 @@ input, button { min-height: 2.75rem; font: inherit; padding: .55rem .8rem; borde
 input { width: 8rem; background: #111b1e; color: inherit; }
 button { background: #91e9d5; color: #102523; border-color: #91e9d5; font-weight: 700; cursor: pointer; }
 :focus-visible { outline: 2px solid #f4ce7a; outline-offset: 3px; }
+.ai-tabs { margin-block: 1rem; }
+.ai-tabs a[aria-current="page"] { color: #eff7f7; font-weight: 700; }
+.ai-table-wrap { overflow: auto; padding: 0; }
+.ai-table-wrap table { width: 100%; border-collapse: collapse; text-align: start; }
+.ai-table-wrap th, .ai-table-wrap td { border-bottom: 1px solid #38494d; padding: .7rem .9rem; text-align: start; }
+.ai-table-wrap tr:last-child td { border-bottom: 0; }
+.ai-record-subtitle { display: block; color: #aebfc3; font-size: .85rem; overflow-wrap: anywhere; }
+.ai-search { margin-block: 1rem; align-items: flex-end; }
+.ai-search input { width: min(24rem, 60vw); }
+.ai-editor-form { display: grid; gap: .9rem; margin-top: 1rem; max-width: 52rem; }
+.ai-editor-form input:not([type="checkbox"]), .ai-editor-form textarea, .ai-editor-form select {
+  width: 100%; font: inherit; color: inherit; background: #111b1e; border: 1px solid #53666b; border-radius: .45rem; padding: .55rem .8rem;
+}
+.ai-editor code { overflow-wrap: anywhere; }
+.ai-checkbox { display: flex; align-items: center; gap: .45rem; min-height: 1.9rem; }
+.ai-checkbox input { min-height: 1rem; width: 1rem; }
+.ai-tag-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; }
+.ai-tag-grid fieldset { border: 1px solid #53666b; border-radius: .45rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

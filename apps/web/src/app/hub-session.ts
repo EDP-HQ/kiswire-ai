@@ -11,6 +11,10 @@ export type HubAccess = HubIdentity & {
 };
 export type FactoryOption = { id: string; name: string; available: boolean };
 
+export function isGlobalItAdmin(access: HubAccess) {
+  return !!access.scopes?.some(scope => scope.role === 'it_admin' && scope.factoryId === null && scope.divisionId === null);
+}
+
 export async function hubRequest(path: string, body?: object) {
   const token = process.env.KISWIRE_INTERNAL_TOKEN;
   if (!token) throw new Error('Hub API unavailable');
@@ -68,8 +72,7 @@ export async function getManagerStatusAccess(token: string | null): Promise<{ db
     if (response.ok) {
       const access: HubAccess = await response.json();
       if (!access.manager) return;
-      return { db1Analysis: !!access.scopes?.some(scope =>
-        scope.role === 'it_admin' && scope.factoryId === null && scope.divisionId === null) };
+      return { db1Analysis: isGlobalItAdmin(access) };
     }
     if (response.status < 500) return;
   } catch { /* The current manager dashboard can still show an outage. */ }

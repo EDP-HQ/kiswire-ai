@@ -3,6 +3,8 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { checkFactoryCredential, checkJarvisConnection, closeLoginPools, listHubFactories, readHubAccess } from './sql-login';
 import { checkDb1Connection, scanDb1Metadata } from './db1';
+import { readDb1AgentContext } from './ai-catalog';
+import { aiAdminRoutes } from './ai-admin';
 
 function accepts(request: FastifyRequest, token: string | undefined) {
   if (!token || token.length < 32 || !request.headers.authorization) return false;
@@ -30,6 +32,7 @@ export async function hubRoutes(fastify: FastifyInstance, { db }: { db?: Pool })
       request.log.error({ code: error.code }, 'Hub login or transaction store unavailable');
       return reply.code(503).send();
     });
+    await hub.register(aiAdminRoutes, { db });
     hub.get('/factories', () => listHubFactories());
     hub.get('/databases', async (_request, reply) => {
       const [jarvis, postgres, db1] = await Promise.allSettled([
@@ -78,7 +81,15 @@ export async function hubRoutes(fastify: FastifyInstance, { db }: { db?: Pool })
 
   fastify.get('/internal/ai/db1-metadata', async (request, reply) => {
     if (!accepts(request, process.env.KISWIRE_AGENT_TOKEN)) return reply.code(401).send();
-    try { return await scanDb1Metadata(); }
+    if (!db) return reply.code(503).send();
+    try {
+      const agent = await readDb1AgentContext(db);
+      if (!agent) return reply.code(503).send();
+      const metadata = await scanDb1Metadata();
+      const assigned = new Set(agent.assignedDatabases);
+      const scannedAssigned = metadata.databases.filter(row => assigned.has(row.name.toLowerCase())).length;
+      return { ...metadata, agent: { ...agent, scannedAssigned } };
+    }
     catch { return reply.code(503).send(); }
   });
 
