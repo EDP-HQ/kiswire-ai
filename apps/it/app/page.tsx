@@ -102,6 +102,7 @@ export default async function Home() {
         <Link href="/workflow-editor">Workflow Editor</Link>
         <Link href="/users">Users &amp; Roles</Link>
         <Link href="/collection-requests">Collection Requests</Link>
+        <Link href="/database-assignments">Database Assignments</Link>
       </nav>
     </AppShell>
   );

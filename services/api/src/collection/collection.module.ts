@@ -5,10 +5,12 @@ import { CollectionService } from "./collection.service";
 import { ColumnAccessService } from "./column-access.service";
 import { TableCatalogController } from "./table-catalog.controller";
 import { TableCatalogService } from "./table-catalog.service";
+import { DatabaseAssignmentsController } from "./database-assignments.controller";
+import { DatabaseAssignmentsService } from "./database-assignments.service";
 
 @Module({
   imports: [AuthModule],
-  controllers: [CollectionController, TableCatalogController],
-  providers: [CollectionService, ColumnAccessService, TableCatalogService],
+  controllers: [CollectionController, TableCatalogController, DatabaseAssignmentsController],
+  providers: [CollectionService, ColumnAccessService, TableCatalogService, DatabaseAssignmentsService],
 })
 export class CollectionModule {}

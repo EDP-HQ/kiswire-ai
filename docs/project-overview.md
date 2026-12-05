@@ -11,7 +11,7 @@ Division staff use the apps for their own areas. Workflow editors prepare drafts
 | Component | Responsibility | Local port |
 | --- | --- | --- |
 | [Login app](../apps/login) | Shared sign-in and routing to the user's assigned division app | 4000 |
-| [Division apps](../apps) | Next.js apps for Maintenance, Finance, Production, Quality, Inventory, HR, and IT | 4001–4006 and 4020 |
+| [Division apps](../apps) | Next.js apps for Maintenance, Finance, Production, Quality, Inventory, HR, and EDP | 4001–4006 and 4099 |
 | [NestJS API](../services/api) | Authentication, user and role administration, workflow versions, and audit records | 9000 |
 | [OpenJarvis](../services/openjarvis) | Python FastAPI service that verifies user sessions and routes chat requests to registered agents | 8000 |
 | [SQL Server setup](../db) | Schema and migrations for `JARVIS_DB`, which stores user profiles, role grants, workflow versions, and audit records | — |
@@ -19,7 +19,7 @@ Division staff use the apps for their own areas. Workflow editors prepare drafts
 
 The repository uses pnpm workspaces and Turborepo. From the repository root,
 run `pnpm dev` to start all Next.js apps, `pnpm dev:4000` to start only Login,
-or `pnpm dev:4020` to start only IT. The API and OpenJarvis use the separate
+or `pnpm dev:4099` to start only EDP. The API and OpenJarvis use the separate
 commands `pnpm dev:api` and `pnpm dev:ai`. See the [root README](../README.md)
 for environment settings, ports, and database setup.
 

@@ -5,7 +5,7 @@ const divisionPorts: Record<string, string> = {
   QUALITY: "4004",
   INVENTORY: "4005",
   HR: "4006",
-  IT: "4020",
+  IT: "4099",
 };
 
 export function divisionHome(code: string | null, requestUrl: string): string | undefined {

@@ -1,7 +1,7 @@
 {
   "name": "@factory_ai/it", "version": "0.0.0", "private": true,
   "scripts": {
-    "dev": "next dev -p 4020", "build": "next build", "start": "next start -p 4020",
+    "dev": "next dev -p 4099", "build": "next build", "start": "next start -p 4099",
     "lint": "next lint", "typecheck": "tsc --noEmit"
   },
   "dependencies": {

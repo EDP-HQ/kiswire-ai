@@ -4,7 +4,7 @@ OpenJarvis ialah tempat modul Python untuk penemuan sumber, kutipan data dan pen
 
 ## Rintis kutipan KSB
 
-Pentadbir IT global boleh menjalankan kutipan di **Collection Requests**. Tetapkan `DB1_COLLECTION_USER` dan `DB1_COLLECTION_PASS` dalam persekitaran NestJS untuk akaun SQL khusus. Beri akaun itu akses baca metadata yang diluluskan dan tiada kebenaran menulis. Gunakan `KSB_SERVER`, `KSB_PORT` dan `KSB_DATABASE` untuk sasaran KSB. NestJS menolak akaun `sa`, akaun log masuk KSB yang sedia ada dan beberapa peranan SQL berkeistimewaan tinggi.
+Pentadbir IT global boleh menjalankan kutipan di **Collection Requests**. Tetapkan `DB1_COLLECTION_USER` dan `DB1_COLLECTION_PASS` dalam persekitaran NestJS untuk akaun SQL khusus. Beri akaun itu akses baca metadata yang diluluskan dan tiada kebenaran menulis. **Table Catalog** menggunakan `DB1_DATABASE` (`master` secara lalai) untuk mengesan pangkalan data SQL Server yang boleh dilihat oleh akaun itu. Log masuk kilang menggunakan `LOGIN_DATABASE`. Sambungan menggunakan `KSB_SERVER` dan `KSB_PORT`. NestJS menolak akaun `sa`, akaun log masuk KSB yang sedia ada dan beberapa peranan SQL berkeistimewaan tinggi.
 
 Python meminta jumlah jadual dan view yang boleh dilihat melalui NestJS, kemudian menghantar jumlah itu kepada Ollama untuk diringkaskan. NestJS merekodkan pengguna, masa mula dan tamat, tempoh, percubaan arahan SQL, panggilan perkhidmatan, bilangan fail dan ringkasan dalam `dbo.audit_log` pada pangkalan data pusat. Panggilan yang dikira ialah NestJS ke OpenJarvis, panggilan balik kutipan dan ringkasan, serta OpenJarvis ke Ollama. Kutipan ini tidak mencipta fail.
 

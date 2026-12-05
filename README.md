@@ -9,7 +9,7 @@
 | apps/quality | 4004 |
 | apps/inventory | 4005 |
 | apps/hr | 4006 |
-| apps/it | 4020 |
+| apps/it (EDP) | 4099 |
 | services/openjarvis | 8000 |
 | services/api (NestJS) | 9000 |
 
@@ -18,12 +18,12 @@
     pnpm install
     pnpm dev            # all Next.js apps (not the API or AI service)
     pnpm dev:4000       # login app only (port 4000)
-    pnpm dev:4020       # IT app only (port 4020)
+    pnpm dev:4099       # EDP app only (port 4099)
     pnpm dev:api        # NestJS API
     pnpm dev:ai         # OpenJarvis (python)
     pnpm new:division   # add another division app (4007-4019) with workflow template
 
-Use `pnpm dev:4000` or `pnpm dev:4020` when you want to run only the login
+Use `pnpm dev:4000` or `pnpm dev:4099` when you want to run only the login
 or IT app. Run `pnpm dev` to start every Next.js app together. The API and
 OpenJarvis run separately with `pnpm dev:api` and `pnpm dev:ai`.
 
@@ -112,7 +112,7 @@ checks the JARVIS database connection.
 
 ## Zammad ticket summaries
 
-Sign in to the IT app on port 4020 with a global `it_admin` account and use
+Sign in to the EDP app on port 4099 with a global `it_admin` account and use
 the **Zammad ticket summary** link on the dashboard. Enter the displayed ticket number,
 for example `6713452`. The result shows the original request, the latest distinct
 update when available, the ticket status, group and owner, and a link to Zammad.

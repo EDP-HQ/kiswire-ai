@@ -111,7 +111,7 @@ export class AuthController {
     return this.auth.login(b.username, b.password);
   }
 }
-// Every Next.js app (4000-4020) calls this, stores the token in an httpOnly cookie,
+// Every Next.js app (4000–4006 or 4099) calls this, stores the token in an httpOnly cookie,
 // and its middleware redirects to the login app (4000) when there is no valid token.
 
 // ---------- 4. admin-users.controller.ts : set roles/factory/division ----------

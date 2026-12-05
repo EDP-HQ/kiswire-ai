@@ -561,13 +561,27 @@ BEGIN TRY
         CREATE TABLE dbo.it_catalog_classifications (
             object_key CHAR(64) NOT NULL PRIMARY KEY,
             draft_run_id CHAR(36) NOT NULL,
-            draft NVARCHAR(MAX) NOT NULL,
+            draft NVARCHAR(MAX) NULL,
             reviewed NVARCHAR(MAX) NULL,
             version INT NOT NULL DEFAULT 1,
             updated_by INT NOT NULL REFERENCES dbo.users(id),
             updated_at DATETIME NOT NULL DEFAULT GETUTCDATE()
         );
     END;
+
+    -- IT database assignments (migration 005)
+    CREATE TABLE dbo.it_database_assignments (
+        id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+        source_key CHAR(64) NOT NULL,
+        database_name NVARCHAR(128) NOT NULL,
+        factory_id INT NOT NULL,
+        division_id INT NOT NULL,
+        created_by INT NOT NULL REFERENCES dbo.users(id),
+        created_at DATETIME NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_it_database_assignment UNIQUE (source_key, database_name, factory_id, division_id),
+        CONSTRAINT FK_it_database_assignment_scope FOREIGN KEY (factory_id, division_id)
+            REFERENCES dbo.factory_divisions(factory_id, division_id)
+    );
 
     -- 13 Indexes
     CREATE INDEX ix_wf_division ON dbo.workflows(division_id,factory_id);
@@ -617,22 +631,10 @@ BEGIN TRY
     VALUES ('HR','Human Resources',4006,0);
 
     INSERT INTO dbo.divisions (code,name,ui_port,is_active)
-    VALUES ('IT','Information Technology',4020,1);
+    VALUES ('IT','EDP',4099,1);
 
     INSERT INTO dbo.divisions (code,name,ui_port,is_active)
     VALUES ('SALES','Sales',NULL,0);
-
-    INSERT INTO dbo.divisions (code,name,ui_port,is_active)
-    VALUES ('PROCUREMENT','Procurement',NULL,0);
-
-    INSERT INTO dbo.divisions (code,name,ui_port,is_active)
-    VALUES ('GA','General Affairs',NULL,0);
-
-    INSERT INTO dbo.divisions (code,name,ui_port,is_active)
-    VALUES ('RND','Research and Development',NULL,0);
-
-    INSERT INTO dbo.divisions (code,name,ui_port,is_active)
-    VALUES ('LOGISTICS','Logistics',NULL,0);
 
     INSERT INTO dbo.factory_divisions(factory_id,division_id)
     SELECT f.id,d.id FROM dbo.factories f CROSS JOIN dbo.divisions d

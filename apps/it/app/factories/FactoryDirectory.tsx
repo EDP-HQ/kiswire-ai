@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import styles from "./factories.module.css";
 
@@ -84,6 +85,7 @@ export function FactoryDirectory() {
       <div className={styles.toolbar}>
         <button type="button" disabled={!page || saving || !!draft}
           onClick={() => openForm({ id: 0, code: "", name: "", db_name: null, sign_in_group_id: null, is_active: true })}>Add factory</button>
+        <Link href="/factory-divisions">Manage factory divisions</Link>
         {notice && <span role="status">{notice}</span>}
       </div>
       {loadError && <p role="alert" className={styles.error}>{loadError} <button onClick={() => setRevision(value => value + 1)}>Retry</button></p>}
@@ -123,6 +125,7 @@ export function FactoryDirectory() {
                     <td>{factory.is_active ? "Active" : "Inactive"}</td>
                     <td><div className={styles.actions}>
                       <button type="button" aria-label={`Edit ${factory.code}`} disabled={saving || !!draft} onClick={() => openForm(factory)}>Edit</button>
+                      <Link href={`/factory-divisions?factory=${factory.id}`} aria-label={`Manage divisions for ${factory.code}`}>Divisions</Link>
                       <button type="button" aria-label={`${factory.is_active ? "Deactivate" : "Reactivate"} ${factory.code}`}
                         disabled={saving || !!draft} onClick={() => changeStatus(factory)}>{factory.is_active ? "Deactivate" : "Reactivate"}</button>
                     </div></td>

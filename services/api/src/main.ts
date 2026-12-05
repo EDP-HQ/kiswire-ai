@@ -11,7 +11,7 @@ async function bootstrap() {
   }
   app.enableShutdownHooks();
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
-  // allow the Next.js apps 4000-4020 and OpenJarvis 8000
+  // Allow local Next.js apps on ports 4000 through 4099 and OpenJarvis on port 8000.
   app.enableCors({ origin: [/^http:\/\/localhost:(40\d\d|8000)$/], credentials: true });
   await app.listen(port);
 }

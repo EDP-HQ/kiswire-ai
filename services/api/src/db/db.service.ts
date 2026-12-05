@@ -9,7 +9,12 @@ interface FactoryDatabase {
 }
 
 export type CollectionObject = { id: number; schemaName: string; name: string; kind: "table" | "view" };
-export type CatalogObject = CollectionObject & { databaseName: string; createdAt: string };
+export type CatalogObject = Omit<CollectionObject, "kind"> & {
+  databaseName: string;
+  createdAt: string;
+  kind: CollectionObject["kind"] | "function" | "stored procedure";
+};
+type CatalogDatabase = { name: string; state: string; canConnect: number | null };
 export type CollectionPreview = { object: CollectionObject; columns: string[]; rows: (string | null)[][] };
 export type CollectionColumn = { id: number; name: string; readable: boolean };
 
@@ -25,6 +30,11 @@ const collectionGuard = `
 const collectionObjectColumns = `o.object_id AS id, s.name AS schemaName, o.name,
   CASE WHEN o.type = 'U' THEN 'table' ELSE 'view' END AS kind`;
 const collectionObjectFilter = "o.is_ms_shipped = 0 AND o.type IN ('U', 'V')";
+const catalogObjectFilter = "o.is_ms_shipped = 0 AND o.type IN ('U', 'V', 'FN', 'IF', 'TF', 'FS', 'FT', 'AF', 'P', 'PC', 'XP')";
+const catalogObjectColumns = `o.object_id AS id, s.name AS schemaName, o.name,
+  CASE WHEN o.type = 'U' THEN 'table' WHEN o.type = 'V' THEN 'view'
+       WHEN o.type IN ('P', 'PC', 'XP') THEN 'stored procedure' ELSE 'function' END AS kind,
+  DB_NAME() AS databaseName, CONVERT(varchar(23), o.create_date, 121) AS createdAt`;
 const sqlIdentifier = (name: string) => "[" + name.replace(/]/g, "]]") + "]";
 
 @Injectable()
@@ -34,11 +44,11 @@ export class DbService implements OnModuleDestroy {
   private readonly factoryPools = new Map<string, Promise<sql.ConnectionPool>>();
 
   get jarvis(): Promise<sql.ConnectionPool> {
-    return this.getCentralPool("JARVIS", "JARVIS_DB");
+    return this.getCentralPool("JARVIS", process.env.JARVIS_DATABASE?.trim() || "JARVIS_DB");
   }
 
   get ksb(): Promise<sql.ConnectionPool> {
-    return this.getCentralPool("KSB", "ksbcimdb");
+    return this.getCentralPool("KSB", process.env.LOGIN_DATABASE?.trim() || "ksbcimdb");
   }
 
   get ksbCollectionConfigured(): boolean {
@@ -61,9 +71,9 @@ export class DbService implements OnModuleDestroy {
     });
   }
 
-  async listKsbCollectionObjects(): Promise<CatalogObject[]> {
+  async listKsbCollectionObjects(): Promise<(CollectionObject & Pick<CatalogObject, "databaseName" | "createdAt">)[]> {
     return this.withCollectionPool(async pool => {
-      const result = await pool.request().query<CatalogObject>(`
+      const result = await pool.request().query<CollectionObject & Pick<CatalogObject, "databaseName" | "createdAt">>(`
         ${collectionGuard}
         SELECT ${collectionObjectColumns}, DB_NAME() AS databaseName,
                CONVERT(varchar(23), o.create_date, 121) AS createdAt
@@ -75,9 +85,42 @@ export class DbService implements OnModuleDestroy {
     });
   }
 
-  async ksbCatalogColumns(ids: number[]) {
+  async discoverKsbCatalog() {
+    const discoveryDatabase = process.env.DB1_DATABASE?.trim() || "master";
+    const databases = await this.withCollectionPool(async pool => {
+      const { recordset } = await pool.request().query<CatalogDatabase>(`
+        ${collectionGuard}
+        SELECT name, state_desc AS state, HAS_DBACCESS(name) AS canConnect
+        FROM sys.databases WHERE database_id > 4 ORDER BY name;
+      `);
+      return recordset;
+    }, discoveryDatabase);
+
+    const results = await Promise.all(databases.map(async database => {
+      if (database.canConnect !== 1) return { ...database, status: "unavailable" as const, objects: [] };
+      try {
+        const objects = await this.withCollectionPool(async pool => {
+          const { recordset } = await pool.request().query<CatalogObject>(`
+            ${collectionGuard}
+            SELECT ${catalogObjectColumns}
+            FROM sys.objects o JOIN sys.schemas s ON s.schema_id = o.schema_id
+            WHERE ${catalogObjectFilter}
+            ORDER BY s.name, o.name, o.object_id;
+          `);
+          return recordset;
+        }, database.name);
+        return { ...database, status: "available" as const, objects };
+      } catch {
+        return { ...database, status: "query failed" as const, objects: [] };
+      }
+    }));
+    return { databases: results.map(({ name, state, status, objects }) => ({ name, state, status, count: objects.length })),
+      objects: results.flatMap(result => result.objects) };
+  }
+
+  async ksbCatalogMetadata(database: string, ids: number[]) {
     if (!ids.length || ids.length > 6 || ids.some(id => !Number.isInteger(id) || id < 1 || id > 2147483647)) {
-      throw new ForbiddenException("Invalid table metadata scope.");
+      throw new ForbiddenException("Invalid catalog object scope.");
     }
     return this.withCollectionPool(async pool => {
       const request = pool.request();
@@ -85,26 +128,32 @@ export class DbService implements OnModuleDestroy {
         request.input("id" + i, sql.Int, id);
         return "@id" + i;
       });
-      const result = await request.query<CatalogObject & { columnName: string | null }>(`
+      const result = await request.query<CatalogObject & { fieldName: string | null; fieldKind: string | null }>(`
         ${collectionGuard}
-        SELECT ${collectionObjectColumns}, DB_NAME() AS databaseName,
-               CONVERT(varchar(23), o.create_date, 121) AS createdAt, c.columnName
+        SELECT ${catalogObjectColumns}, metadata.fieldName, metadata.fieldKind
         FROM sys.objects o JOIN sys.schemas s ON s.schema_id = o.schema_id
         OUTER APPLY (
-          SELECT TOP (16) name AS columnName, column_id
-          FROM sys.columns WHERE object_id = o.object_id ORDER BY column_id
-        ) c
-        WHERE ${collectionObjectFilter} AND o.type = 'U' AND o.object_id IN (${parameters.join(",")})
-        ORDER BY o.object_id, c.column_id;
+          SELECT TOP (24) fields.fieldName, fields.fieldKind, fields.position
+          FROM (
+            SELECT c.name AS fieldName, 'column' AS fieldKind, c.column_id AS position
+            FROM sys.columns c WHERE c.object_id = o.object_id
+            UNION ALL
+            SELECT p.name, 'parameter', p.parameter_id
+            FROM sys.parameters p WHERE p.object_id = o.object_id AND p.parameter_id > 0
+          ) AS fields
+          ORDER BY fields.fieldKind DESC, fields.position
+        ) AS metadata
+        WHERE ${catalogObjectFilter} AND o.object_id IN (${parameters.join(",")})
+        ORDER BY o.object_id, metadata.fieldKind DESC, metadata.position;
       `);
-      const items = new Map<number, CatalogObject & { columns: string[] }>();
-      for (const { columnName, ...object } of result.recordset) {
-        const item = items.get(object.id) ?? { ...object, columns: [] };
-        if (columnName !== null) item.columns.push(columnName);
+      const items = new Map<number, CatalogObject & { columns: string[]; parameters: string[] }>();
+      for (const { fieldName, fieldKind, ...object } of result.recordset) {
+        const item = items.get(object.id) ?? { ...object, columns: [], parameters: [] };
+        if (fieldName !== null) (fieldKind === "parameter" ? item.parameters : item.columns).push(fieldName);
         items.set(object.id, item);
       }
       return [...items.values()];
-    });
+    }, database);
   }
 
   async collectKsbSample(objectId: number, beforeQuery: () => Promise<void>): Promise<CollectionPreview> {
@@ -163,14 +212,19 @@ export class DbService implements OnModuleDestroy {
     return { object, columns: result.recordsets[1] };
   }
 
-  private async withCollectionPool<T>(read: (pool: sql.ConnectionPool) => Promise<T>): Promise<T> {
+  private collectionDatabase() {
+    const database = process.env.DB1_DATABASE?.trim();
+    return database && database.toLowerCase() !== "master" ? database : "ksbcimdb";
+  }
+
+  private async withCollectionPool<T>(read: (pool: sql.ConnectionPool) => Promise<T>, database = this.collectionDatabase()): Promise<T> {
     if (!this.ksbCollectionConfigured) {
       throw new ServiceUnavailableException("Configure a separate read-only KSB collection login.");
     }
     const port = process.env.KSB_PORT?.trim();
     const pool = new sql.ConnectionPool({
       server: this.requiredEnv("KSB_SERVER"),
-      database: process.env.KSB_DATABASE?.trim() || "ksbcimdb",
+      database,
       port: port ? Number(port) : undefined,
       user: this.requiredEnv("DB1_COLLECTION_USER"),
       password: this.requiredEnv("DB1_COLLECTION_PASS", false),
@@ -207,7 +261,7 @@ export class DbService implements OnModuleDestroy {
     const port = process.env[`${prefix}_PORT`]?.trim();
     return new sql.ConnectionPool({
       server: this.requiredEnv(`${prefix}_SERVER`),
-      database: process.env[`${prefix}_DATABASE`]?.trim() || database,
+      database,
       user: this.requiredEnv(`${prefix}_USER`),
       password: this.requiredEnv(`${prefix}_PASS`, false),
       port: port ? Number(port) : undefined,

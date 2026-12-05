@@ -8,8 +8,11 @@ const modules = [
   { href: "/workflow-editor", label: "Workflow Editor" },
   { href: "/users", label: "Users & Roles" },
   { href: "/factories", label: "Factories" },
+  { href: "/divisions", label: "Divisions" },
+  { href: "/factory-divisions", label: "Factory Divisions" },
   { href: "/collection-requests", label: "Collection Requests" },
   { href: "/table-catalog", label: "Table Catalog" },
+  { href: "/database-assignments", label: "Database Assignments" },
 ];
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -3,7 +3,7 @@
 ## Repository layout
 
 - This is a pnpm/Turborepo monorepo.
-- `apps/*` are Next.js 14 division applications. Ports are listed in `README.md`; the login app owns port 4000 and IT owns 4020.
+- `apps/*` are Next.js 14 division applications. See `README.md` for ports. The login app owns port 4000 and EDP owns 4099.
 - `packages/ui`, `packages/auth`, `packages/types`, and `packages/config` contain shared UI, authentication middleware, types, and Next.js configuration.
 - `services/api` is a NestJS application on port 9000. It owns authentication, JARVIS DB access, workflow state, admin APIs, collection access, Zammad, and mail integrations.
 - `services/openjarvis` is a FastAPI/OpenJarvis service on port 8000. It uses Ollama and calls NestJS for session, prompt, workflow, and SQL-related operations.

@@ -51,6 +51,8 @@ export function CollectionRuns() {
   const [accessRevision, setAccessRevision] = useState(0);
   const [preview, setPreview] = useState<Preview>();
   const configured = history?.configured;
+  const runningRun = history?.runs.find(run => run.status === "running");
+  const watchHistory = busy || !!runningRun;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -59,6 +61,32 @@ export function CollectionRuns() {
     });
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    if (!watchHistory) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+
+    async function poll() {
+      try {
+        const latest = await request<History>({ signal: controller.signal });
+        if (controller.signal.aborted) return;
+        setHistory(previous => {
+          const runs = new Map(previous?.runs.map(run => [run.id, run]));
+          for (const run of latest.runs) {
+            const stored = runs.get(run.id);
+            if (run.status !== "running" || !stored || stored.status === "running") runs.set(run.id, run);
+          }
+          return { ...(previous ?? latest), runs: [...runs.values()]
+            .sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, 25) };
+        });
+      } catch { /* Retry polling without replacing the last successful history. */ }
+      if (!controller.signal.aborted) timer = setTimeout(poll, 2_000);
+    }
+
+    void poll();
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [watchHistory]);
 
   useEffect(() => {
     if (!configured) return;
@@ -138,7 +166,7 @@ export function CollectionRuns() {
       <Panel className={styles.source} aria-labelledby="collection-source">
         <div>
           <h2 id="collection-source">KSB database metadata</h2>
-          <p>Read-only collection of visible table and view counts.</p>
+          <p>Read-only counts of visible tables and views in the configured DB1 collection database.</p>
           {history && !history.configured && <p>Set up the dedicated read-only KSB login to run collection.</p>}
         </div>
         <Button type="button" onClick={() => collect()} disabled={!configured || busy}>
@@ -186,7 +214,8 @@ export function CollectionRuns() {
           )}
         </Panel>
       )}
-      {busy && <p role="status">Reading DB1 and preparing the summary…</p>}
+      {watchHistory && <p role="status">{runningRun?.metadata || runningRun?.sample
+        ? "DB1 results saved. Preparing the AI summary…" : "Reading DB1…"}</p>}
       {error && <p role="alert" className={styles.error}>{error}</p>}
       {preview && (
         <Panel aria-labelledby="sample-preview">
@@ -210,7 +239,7 @@ export function CollectionRuns() {
         </div>
         <p className={styles.hint}>Commands count factory SQL requests. API calls count service calls for the run.</p>
         {!history && !error && <p role="status">Loading collection history…</p>}
-        {history?.runs.length === 0 && <p>No collection runs recorded.</p>}
+        {history?.runs.length === 0 && !watchHistory && <p>No collection runs recorded.</p>}
         <AccessRequestHistory requests={history?.accessRequests ?? []}
           review={(id, decision) => updateColumnAccess(id, { decision })} />
         {history?.runs.map(run => (
