@@ -1,6 +1,12 @@
 # Kiswire Factory AI Hub
 
-The Manager Portal and Operator Kiosk default to English. Use **Language** in the header to switch to **Bahasa Melayu**. The browser remembers your choice.
+The Manager Portal and Operator Kiosk default to English. Use **Language** in the header to switch to **Bahasa Melayu**, **한국어** (Korean), or **Tiếng Việt** (Vietnamese). The browser remembers your choice.
+
+The web hub on port 4000 signs in with **Factory ID**, **User ID**, and **Password**. The API checks the active legacy account in `ksbcimdb.dbo.tblZUser` and resolves its identity and access in JARVIS_DB. Available areas are displayed after sign-in. Dedicated kiosk ports use station sign-in.
+
+JARVIS_DB grants link a role to a factory and, optionally, to a division in that factory. The Hub requires an existing active JARVIS profile with a grant applicable to the selected factory. A global `it_admin` can access both areas across configured factories. Factory-scoped admin, editor and approver roles can access the Manager Portal and Operator Kiosk. A factory-scoped `division_viewer` or `operator` can access the Operator Kiosk. Conflicting or inactive factory mappings are disabled in the login form.
+
+For a new setup, apply `apps/api/migrations/002_hub_transactions.sql` in PostgreSQL and grant the API account `INSERT` on `kiosk.hub_transactions`. Keep SQL Server credentials and service tokens outside Git. Configure the API with `KSB_*`, `LOGIN_DATABASE`, `JARVIS_*`, `KISWIRE_INTERNAL_TOKEN` and `KISWIRE_AGENT_TOKEN`. Configure web with the same `KISWIRE_INTERNAL_TOKEN` and a separate random `KISWIRE_HUB_SESSION_SECRET`. Configure the Python agent with `KISWIRE_AGENT_TOKEN`. The native Windows development scripts load `sql-login.env`, `hub.env` and `agent.env` from `%LOCALAPPDATA%\PapaBuilder` for the respective processes. Hub and AI transaction records contain outcomes and identifiers or timing metadata. Passwords, prompts and model replies are excluded from the transaction table.
 
 Sistem operasi lantai kilang berautonomi (*Local-First*) yang menyokong seni bina pelbagai kilang (10 kilang), integrasi stesen kiosk tablet (Port 4001–4099), portal induk pengurus (Port 4000), gerbang API berpusat (Port 9000), serta ejen pintar Python/Ollama tempatan.
 
@@ -38,7 +44,7 @@ Sistem operasi lantai kilang berautonomi (*Local-First*) yang menyokong seni bin
 1. Pasang Node.js 20.12 atau lebih baharu bersama npm.
 2. Sediakan PostgreSQL dan pangkalan data `papa_operations`. Jalankan `apps/api/migrations/001_station_login_events.sql` sebagai pemilik pangkalan data. Beri akaun API akses `CONNECT` pada pangkalan data, `USAGE` pada skema `kiosk` dan `INSERT` pada `kiosk.station_login_events`. Tetapkan `DATABASE_URL` untuk akaun API.
 3. Jalankan `.\start-system.bat` dari folder projek. Untuk pemasangan PostgreSQL setempat di `%LOCALAPPDATA%\PapaBuilder\PostgreSQL`, pelancar memulakan PostgreSQL apabila perlu dan membaca `DATABASE_URL` daripada `api.env` di folder tersebut. Pelancar turut memasang kebergantungan yang belum ada dan memulakan API serta web.
-4. Buka [Portal Pengurus](http://localhost:4000/), [Kiosk Operator](http://localhost:4000/station?port=4001) dan [kesihatan API](http://localhost:9000/health). Pilih nombor stesen 4001–4099 pada portal atau gunakan skrip pembangunan kiosk untuk port khusus.
+4. Buka [log masuk Hub](http://localhost:4000/) untuk memilih Portal Pengurus atau Kiosk Operator. Pilih nombor stesen 4001–4099 pada portal atau gunakan skrip pembangunan kiosk untuk port khusus. [Semak kesihatan API](http://localhost:9000/health).
 5. Jalankan `check-logs.bat` untuk menyemak status HTTP. Log web dan API disimpan di `logs\windows`.
 
 Pengesahan kiosk masih menggunakan identiti demo. Setiap log masuk yang berjaya menyimpan satu rekod bertanda `DEMO`, termasuk stesen, ID pekerja demo, peranan, tujuan log masuk dan masa. PIN dan ID kad RFID tidak disimpan.
@@ -51,9 +57,10 @@ Jalankan arahan dari folder projek dalam terminal berasingan. Untuk pemasangan b
 | --- | --- |
 | `npm run dev:api` | API pada port 9000 dengan muat semula automatik |
 | `npm run dev:ai` | Ejen Python 3 menguji Ollama semasa mula, kemudian memaparkan heartbeat |
-| `npm run dev:4000` | Portal Pengurus pada port 4000 |
-| `npm run dev:4099` | Kiosk stesen 4099 |
-| `npm run dev:4001` | Kiosk stesen 4001 |
+| `npm run dev:4000` | Login Hub pada port 4000 |
+| `npm run dev:4001` | Kiosk Maintenance pada port 4001 |
+| `npm run dev:4002` | Kiosk Finance pada port 4002 |
+| `npm run dev:4099` | Kiosk IT pada port 4099 |
 
 Untuk ejen AI setempat pada Windows, jalankan `ollama serve` jika Ollama belum berjalan. Ejen menggunakan `http://127.0.0.1:11434` dan model `qwen3:4b-instruct` secara lalai. Jalankan `npm run dev:ai -- --once` untuk merumuskan satu rekod ujian sintetik dan keluar. Untuk menukar pelayan atau model, tetapkan pemboleh ubah persekitaran `OLLAMA_BASE_URL` atau `DEFAULT_LLM_MODEL` sebelum memulakan ejen.
 

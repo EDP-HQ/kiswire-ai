@@ -14,8 +14,22 @@ p { line-height: 1.5; }
 a { color: #85e1cf; text-underline-offset: .2em; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
 .card { border: 1px solid #38494d; border-radius: .9rem; background: #192528; padding: 1.4rem; }
+.hub-login { max-width: 29rem; margin: 0 auto; }
+.hub-login h1 { font-size: clamp(1.7rem, 4vw, 2.4rem); }
+.hub-login form { display: grid; gap: 1rem; }
+.hub-login input, .hub-login select { width: 100%; }
+.hub-login select { min-height: 2.75rem; font: inherit; color: inherit; background: #111b1e; border: 1px solid #53666b; border-radius: .45rem; padding: .55rem .8rem; }
+.form-error { margin: 0; color: #ffb6bd; }
+.hub-areas { margin-top: 1.75rem; }
+.hub-area { font-size: 1.25rem; font-weight: 700; }
+.sign-out { color: inherit; border-color: #53666b; background: transparent; }
 .status { color: #85e1cf; font-weight: 650; }
-.station-form { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .75rem; }
+.status-offline { color: #ffb6bd; font-weight: 650; }
+.service-status-list { list-style: none; margin: 0; padding: 0; }
+.service-status-list li { display: flex; justify-content: space-between; gap: .5rem; padding-block: .35rem; }
+.db1-analysis { border-top: 1px solid #38494d; margin-top: 1rem; }
+.db1-analysis p { overflow-wrap: anywhere; }
+.analysis-meta { color: #aebfc3; font-size: .85rem; margin-bottom: 0; }
 label { display: grid; gap: .35rem; }
 .language-select { display: flex; align-items: center; gap: .45rem; }
 .language-select select { min-height: 2.5rem; font: inherit; color: inherit; background: #111b1e; border: 1px solid #53666b; border-radius: .45rem; padding: .35rem .5rem; }

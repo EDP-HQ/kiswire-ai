@@ -27,6 +27,7 @@
     "next-env.d.ts",
     ".next/types/**/*.ts",
     ".next-station-4001/types/**/*.ts",
+    ".next-station-4002/types/**/*.ts",
     ".next-station-4099/types/**/*.ts",
     "src/**/*.ts",
     "src/**/*.tsx"

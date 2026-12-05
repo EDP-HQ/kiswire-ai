@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
-import { languageCookie, type Language } from './language';
+import { isLanguage, languageCookie, type Language } from './language';
 
 export function getLanguage(): Language {
-  return cookies().get(languageCookie)?.value === 'ms' ? 'ms' : 'en';
+  const preference = cookies().get(languageCookie)?.value;
+  return isLanguage(preference) ? preference : 'en';
 }

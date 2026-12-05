@@ -1,31 +1,50 @@
 import Link from 'next/link';
-import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { ApiStatus } from './ApiStatus';
 import { readStationPort } from './station/port';
 import { copy } from './language';
 import { getLanguage } from './get-language';
+import { getHubAccess, getHubIdentity, hubRequest, type FactoryOption } from './hub-session';
+import { signIn } from './hub-actions';
 
-export default function ManagerPortal() {
-  const stationPort = readStationPort(process.env.PAPA_STATION_PORT) ?? readStationPort(headers().get('x-station-port'));
+export default async function HubHome({ searchParams }: { searchParams: { login?: string | string[] } }) {
+  const identity = getHubIdentity();
+  const stationPort = readStationPort(process.env.PAPA_STATION_PORT);
   if (stationPort) redirect(`/station?port=${stationPort}`);
-  const language = getLanguage();
-  const text = copy[language];
 
+  const text = copy[getLanguage()];
+  if (!identity) {
+    let factories: FactoryOption[] = [];
+    try {
+      const response = await hubRequest('factories');
+      if (response.ok) factories = await response.json();
+    } catch { /* The form stays unavailable until the directory responds. */ }
+    const available = factories.some(factory => factory.available);
+    const error = searchParams.login === 'invalid' ? text.hubInvalid :
+      searchParams.login === 'unavailable' || !available ? text.hubUnavailable : undefined;
+    return <section className="card hub-login">
+      <h1>{text.hubLogin}</h1>
+      <p className="intro">{text.hubLoginIntro}</p>
+      <form action={signIn}>
+        <label>{text.factoryId}<select name="factory" defaultValue="" required>
+          <option value="" disabled>{text.chooseFactory}</option>
+          {factories.map(factory => <option key={factory.id} value={factory.id} disabled={!factory.available}>
+            {`${factory.id} · ${factory.name}${factory.available ? '' : ` (${text.unavailable})`}`}
+          </option>)}
+        </select></label>
+        <label>{text.userId}<input name="userId" autoComplete="username" required maxLength={20} /></label>
+        <label>{text.hubPassword}<input name="password" type="password" autoComplete="current-password" required maxLength={20} /></label>
+        {error && <p role="alert" className="form-error">{error}</p>}
+        <button type="submit" disabled={!available}>{text.hubSignIn}</button>
+      </form>
+    </section>;
+  }
+  const access = await getHubAccess(identity);
   return <>
-    <h1>{text.portal}</h1>
-    <p className="intro">{text.intro}</p>
-    <div className="grid">
-      <section className="card"><h2>{text.gateway}</h2><ApiStatus language={language} /></section>
-      <section className="card"><h2>{text.workstation}</h2>
-        <form action="/station" className="station-form">
-          <label>{text.stationPort}<input name="port" type="number" min="4001" max="4099" defaultValue="4001" required /></label>
-          <button type="submit">{text.openKiosk}</button>
-        </form>
-      </section>
-      <section className="card"><h2>{text.kioskAccess}</h2><p>{text.loginNotice}</p>
-        <Link href="/station">{text.defaultStation}</Link>
-      </section>
+    <h1>{text.chooseArea}</h1>
+    <div className="grid hub-areas">
+      {access?.manager && <Link className="card hub-area" href="/manager">{text.portal}</Link>}
+      {access?.kiosk && <Link className="card hub-area" href="/station">{text.kiosk}</Link>}
+      {!access && <p role="alert">{text.hubUnavailable}</p>}
     </div>
   </>;
 }

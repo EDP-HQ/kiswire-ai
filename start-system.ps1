@@ -16,7 +16,7 @@ function Wait-ForApp($Process, [string]$Url) {
 
 $logDir = Join-Path $PSScriptRoot 'logs\windows'
 $services = @(
-    @{ Name = 'api'; Port = 9000; Entry = 'node_modules\ts-node\register\index.js'; Arguments = '-r ts-node/register src/index.ts'; Url = 'http://127.0.0.1:9000/health' }
+    @{ Name = 'api'; Port = 9000; Entry = 'node_modules\ts-node\register\index.js'; Arguments = '-r ./dev-env.cjs -r ts-node/register src/index.ts'; Url = 'http://127.0.0.1:9000/health' }
     @{ Name = 'web'; Port = 4000; Entry = 'node_modules\next\dist\bin\next'; Arguments = 'scripts/dev-web.mjs 4000'; Url = 'http://127.0.0.1:4000/' }
 )
 

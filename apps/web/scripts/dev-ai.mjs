@@ -1,7 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 
 const windows = process.platform === 'win32';
+if (windows && process.env.LOCALAPPDATA) {
+  const localEnv = join(process.env.LOCALAPPDATA, 'PapaBuilder', 'agent.env');
+  if (existsSync(localEnv)) process.loadEnvFile(localEnv);
+}
 const python = windows ? 'py' : 'python3';
 const args = windows ? ['-3'] : [];
 const worker = spawnSync(python, [...args, '-X', 'utf8', '-u', 'app/collector.py', ...process.argv.slice(2)], {

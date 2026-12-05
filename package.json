@@ -6,6 +6,7 @@
     "dev:ai": "npm --prefix apps/web run dev:ai --",
     "dev:4000": "npm --prefix apps/web run dev:4000",
     "dev:4099": "npm --prefix apps/web run dev:4099",
-    "dev:4001": "npm --prefix apps/web run dev:4001"
+    "dev:4001": "npm --prefix apps/web run dev:4001",
+    "dev:4002": "npm --prefix apps/web run dev:4002"
   }
 }
