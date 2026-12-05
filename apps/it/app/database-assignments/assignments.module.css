@@ -1,9 +1,0 @@
-.page { display: grid; gap: 1rem; }
-.section { display: grid; gap: 0.85rem; }
-.section h2, .section p { margin: 0; }
-.form { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
-.form label { display: grid; gap: 0.3rem; flex: 1 1 10rem; min-width: 0; }
-.form select { width: 100%; min-height: 2.3rem; padding-inline: 0.4rem; }
-.scroll { overflow-x: auto; }
-.scroll table { width: 100%; border-collapse: collapse; }
-.scroll th, .scroll td { padding: 0.6rem; text-align: left; border-bottom: 1px solid var(--ui-border); }

@@ -1,0 +1,116 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: papa_db
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER:-papa_admin}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-papa_secret_pass}
+      POSTGRES_DB: ${DB_NAME:-papa_operations}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - papa_internal_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-papa_admin} -d ${DB_NAME:-papa_operations}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mqtt:
+    image: eclipse-mosquitto:2
+    container_name: papa_mqtt
+    restart: always
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./config/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - mosquitto_data:/mosquitto/data
+    networks:
+      - papa_internal_net
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    container_name: papa_api
+    restart: always
+    ports:
+      - "9000:9000"
+    environment:
+      PORT: 9000
+      NODE_ENV: production
+      DATABASE_URL: postgres://${DB_USER:-papa_admin}:${DB_PASSWORD:-papa_secret_pass}@db:5432/${DB_NAME:-papa_operations}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - papa_internal_net
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    container_name: papa_web
+    restart: always
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+    networks:
+      - papa_internal_net
+
+  gateway:
+    image: nginx:alpine
+    container_name: papa_gateway
+    restart: always
+    ports:
+      - "4000-4099:4000-4099"
+      - "80:80"
+    volumes:
+      - ./config/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - web
+      - api
+    networks:
+      - papa_internal_net
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: papa_ollama
+    restart: always
+    profiles: ["ai", "all"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    networks:
+      - papa_internal_net
+
+  ai_agent:
+    build:
+      context: ./apps/ai-agent
+      dockerfile: Dockerfile
+    container_name: papa_ai_agent
+    restart: always
+    profiles: ["ai", "all"]
+    environment:
+      DATABASE_URL: postgres://${DB_USER:-papa_admin}:${DB_PASSWORD:-papa_secret_pass}@db:5432/${DB_NAME:-papa_operations}
+      OLLAMA_BASE_URL: http://ollama:11434
+      DEFAULT_LLM_MODEL: ${DEFAULT_LLM_MODEL:-qwen3:4b-instruct}
+      PLANT_ID: ${PLANT_ID:-KLG-01}
+    depends_on:
+      - db
+      - ollama
+    networks:
+      - papa_internal_net
+
+volumes:
+  postgres_data:
+  mosquitto_data:
+  ollama_models:
+
+networks:
+  papa_internal_net:
+    driver: bridge

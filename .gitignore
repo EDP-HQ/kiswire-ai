@@ -1,8 +1,11 @@
-node_modules
-.next
-dist
-.turbo
 .env
 .env.local
-__pycache__
-.venv
+node_modules/
+.next/
+.next-station-*/
+*.tsbuildinfo
+venv/
+.venv/
+__pycache__/
+logs/
+laporan_kesihatan_sistem.txt

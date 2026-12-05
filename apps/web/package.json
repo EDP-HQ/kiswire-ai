@@ -1,0 +1,26 @@
+{
+  "name": "@papa/web",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "npm run dev:4000",
+    "dev:api": "npm --prefix ../api run dev",
+    "dev:ai": "node scripts/dev-ai.mjs",
+    "dev:4000": "node scripts/dev-web.mjs 4000",
+    "dev:4099": "node scripts/dev-web.mjs 4099",
+    "dev:4001": "node scripts/dev-web.mjs 4001",
+    "build": "next build",
+    "start": "next start -p 4000"
+  },
+  "dependencies": {
+    "next": "14.2.35",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.12.0",
+    "@types/react": "^18.3.0",
+    "tailwindcss": "^3.4.3",
+    "typescript": "^5.4.0"
+  }
+}
