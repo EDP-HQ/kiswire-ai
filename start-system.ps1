@@ -56,7 +56,7 @@ try {
             }
             $services[0].Arguments = "--env-file=`"$apiEnv`" " + $services[0].Arguments
         } else {
-            throw 'Set DATABASE_URL or configure the local PostgreSQL installation before starting Papa Builder.'
+            throw 'Set DATABASE_URL or configure the local PostgreSQL installation before starting Kiswire Factory AI Hub.'
         }
     }
 

@@ -7,10 +7,10 @@ from summarizer import MODEL, ringkaskan_isu
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Ejen pengumpul Papa Builder")
+    parser = argparse.ArgumentParser(description="Kiswire Factory AI Hub collector")
     parser.add_argument("--once", action="store_true", help="Uji Ollama sekali dan keluar")
     args = parser.parse_args()
-    print(f"Papa AI Collector berjalan untuk tapak: {os.getenv('PLANT_ID', 'KLG-01')}")
+    print(f"Kiswire Factory AI Hub collector started for {os.getenv('PLANT_ID', 'KLG-01')}")
 
     # The startup probe only sends a synthetic record.
     sample = [{"stesen": "4001", "isu": "Tali sawat berhenti", "tempoh_minit": 3}]

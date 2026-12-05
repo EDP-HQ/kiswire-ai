@@ -1,5 +1,5 @@
 {
-  "name": "papa-builder-core",
+  "name": "kiswire-factory-ai-hub",
   "private": true,
   "scripts": {
     "dev:api": "npm --prefix apps/web run dev:api",

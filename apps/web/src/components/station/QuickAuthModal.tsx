@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useCallback, useState, useEffect, useRef } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
+import { copy, type Language } from '../../app/language';
 
 export type StationIdentity = { workerId: string; name: string; role: 'OPERATOR' | 'SUPERVISOR' };
 
@@ -10,7 +11,11 @@ interface AuthModalProps {
   purpose?: 'LOGIN' | 'SUPERVISOR_OVERRIDE';
   onSuccess: (userData: StationIdentity) => void;
   onCancel?: () => void;
+  language: Language;
 }
+
+type SignInError = 'rejectedCredentials' | 'denied' | 'loginUnavailable' | 'loginFailed';
+const signInErrors: Partial<Record<number, SignInError>> = { 400: 'rejectedCredentials', 403: 'denied', 503: 'loginUnavailable' };
 
 export function QuickAuthModal({
   stationPort,
@@ -18,9 +23,11 @@ export function QuickAuthModal({
   purpose = 'LOGIN',
   onSuccess,
   onCancel,
+  language,
 }: AuthModalProps) {
+  const text = copy[language];
   const [pin, setPin] = useState<string>('');
-  const [errorMsg, setErrorMsg] = useState<string>('');
+  const [error, setError] = useState<SignInError>();
   const pending = useRef<AbortController | null>(null);
   const rfidBuffer = useRef<string>('');
   const lastKeyTime = useRef<number>(Date.now());
@@ -29,20 +36,22 @@ export function QuickAuthModal({
     if (pending.current) return;
     const controller = new AbortController();
     pending.current = controller;
-    setErrorMsg('');
+    setError(undefined);
     try {
       const res = await fetch('/api/v1/auth/station-access', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ stesenPort: stationPort, purpose, ...payload }),
         signal: controller.signal,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Pengesahan gagal.');
       setPin('');
-      onSuccess(data);
-    } catch (error) {
+      if (!res.ok) {
+        setError(signInErrors[res.status] ?? 'loginFailed');
+        return;
+      }
+      onSuccess(await res.json());
+    } catch {
       if (controller.signal.aborted) return;
-      setErrorMsg(error instanceof Error ? error.message : 'Pengesahan gagal.');
+      setError('loginFailed');
       setPin('');
     } finally { pending.current = null; }
   }, [onSuccess, purpose, stationPort]);
@@ -85,24 +94,24 @@ export function QuickAuthModal({
     <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 50 }}>
       <div style={{ backgroundColor: '#18181b', border: '2px solid #3f3f46', borderRadius: '1.5rem', padding: '1.5rem', width: '100%', maxWidth: '24rem', textAlign: 'center', color: '#fff' }}>
         <div style={{ fontSize: '0.8rem', backgroundColor: '#27272a', padding: '0.3rem 0.8rem', borderRadius: '9999px', display: 'inline-block', marginBottom: '1rem' }}>
-          PORT {stationPort} • {purpose === 'SUPERVISOR_OVERRIDE' ? 'PENGESAHAN PENYELIA' : 'LOG MASUK OPERATOR'}
+          {text.station} {stationPort} · {purpose === 'SUPERVISOR_OVERRIDE' ? text.override : text.signIn}
         </div>
-        <h2 style={{ fontSize: '1.25rem', fontWeight: 'bold' }}>Tekap Kad RFID atau Masukkan PIN</h2>
+        <h2 style={{ fontSize: '1.25rem', fontWeight: 'bold' }}>{text.credentials}</h2>
         <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', margin: '1rem 0' }}>
           {[0, 1, 2, 3].map((idx) => (
             <div key={idx} style={{ width: '1.2rem', height: '1.2rem', borderRadius: '50%', border: '2px solid #52525b', backgroundColor: pin.length > idx ? '#10b981' : '#27272a' }} />
           ))}
         </div>
-        {errorMsg && <div style={{ color: '#f43f5e', fontSize: '0.8rem', marginBottom: '0.5rem' }}>⚠️ {errorMsg}</div>}
+        {error && <div role="alert" style={{ color: '#f43f5e', fontSize: '0.8rem', marginBottom: '0.5rem' }}>{text[error]}</div>}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem', margin: '1rem 0' }}>
           {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
             <button key={digit} onClick={() => handleKeyPress(digit)} style={{ height: '4rem', fontSize: '1.5rem', fontWeight: 'bold', backgroundColor: '#27272a', color: '#fff', border: '1px solid #3f3f46', borderRadius: '0.75rem', cursor: 'pointer' }}>{digit}</button>
           ))}
-          <button onClick={() => setPin('')} style={{ height: '4rem', fontSize: '0.85rem', fontWeight: 'bold', backgroundColor: '#451a1a', color: '#fda4af', border: '1px solid #9f1239', borderRadius: '0.75rem', cursor: 'pointer' }}>PADAM</button>
+          <button onClick={() => setPin('')} style={{ height: '4rem', fontSize: '0.85rem', fontWeight: 'bold', backgroundColor: '#451a1a', color: '#fda4af', border: '1px solid #9f1239', borderRadius: '0.75rem', cursor: 'pointer' }}>{text.clear}</button>
           <button onClick={() => handleKeyPress('0')} style={{ height: '4rem', fontSize: '1.5rem', fontWeight: 'bold', backgroundColor: '#27272a', color: '#fff', border: '1px solid #3f3f46', borderRadius: '0.75rem', cursor: 'pointer' }}>0</button>
-          {onCancel && <button onClick={onCancel} style={{ height: '4rem', fontSize: '0.85rem', fontWeight: 'bold', backgroundColor: '#27272a', color: '#a1a1aa', border: '1px solid #3f3f46', borderRadius: '0.75rem', cursor: 'pointer' }}>BATAL</button>}
+          {onCancel && <button onClick={onCancel} style={{ height: '4rem', fontSize: '0.85rem', fontWeight: 'bold', backgroundColor: '#27272a', color: '#a1a1aa', border: '1px solid #3f3f46', borderRadius: '0.75rem', cursor: 'pointer' }}>{text.cancel}</button>}
         </div>
-        <div style={{ fontSize: '0.75rem', color: '#71717a' }}>💡 Pembaca RFID USB sedia di latar belakang</div>
+        <div style={{ fontSize: '0.75rem', color: '#a1a1aa' }}>{text.rfid}</div>
       </div>
     </div>
   );

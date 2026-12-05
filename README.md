@@ -1,4 +1,6 @@
-# Papa Builder Core — Sistem Operasi & Kiosk Kilang Pintar
+# Kiswire Factory AI Hub
+
+The Manager Portal and Operator Kiosk default to English. Use **Language** in the header to switch to **Bahasa Melayu**. The browser remembers your choice.
 
 Sistem operasi lantai kilang berautonomi (*Local-First*) yang menyokong seni bina pelbagai kilang (10 kilang), integrasi stesen kiosk tablet (Port 4001–4099), portal induk pengurus (Port 4000), gerbang API berpusat (Port 9000), serta ejen pintar Python/Ollama tempatan.
 

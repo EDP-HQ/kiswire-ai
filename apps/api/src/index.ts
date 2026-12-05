@@ -42,7 +42,7 @@ async function startServer() {
   });
 
   await fastify.listen({ port, host: process.env.HOST ?? '0.0.0.0' });
-  console.log(`🚀 Papa API Gateway sedia beroperasi di port ${port}`);
+  fastify.log.info(`Kiswire Factory AI Hub API ready on port ${port}`);
 }
 
 startServer().catch((err) => {
