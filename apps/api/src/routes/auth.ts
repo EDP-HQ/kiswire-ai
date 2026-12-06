@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
+import { closeStationSession, openStationSession } from './station-session';
 
 interface AuthRequestBody {
   stesenPort: number;
@@ -49,10 +50,14 @@ export async function authRoutes(fastify: FastifyInstance, { db }: { db?: Pool }
       return reply.code(503).send({ message: 'Rekod log masuk tidak dapat disimpan. Sila cuba lagi.' });
     }
 
-    return reply.send({ success: true, ...identity, stesenPort, loginId, timestamp });
+    closeStationSession(request.headers.authorization);
+    return reply.header('Cache-Control', 'no-store').send({
+      success: true, ...identity, stesenPort, loginId, timestamp, sessionToken: openStationSession(stesenPort),
+    });
   });
 
-  fastify.post('/api/v1/auth/station-logout', async (_request, reply) => {
+  fastify.post('/api/v1/auth/station-logout', async (request, reply) => {
+    closeStationSession(request.headers.authorization);
     return reply.send({ success: true, message: 'Log keluar demo berjaya.' });
   });
 }

@@ -42,6 +42,8 @@ def main() -> int:
               f"{agent['classifications']} klasifikasi, {agent['scannedAssigned']}/{len(agent['assignedDatabases'])} "
               "pangkalan data yang ditugaskan diimbas.")
         print(f"[DB1] {metadata['scanned']}/{metadata['visible']} pangkalan data diimbas.")
+        for source in metadata.get("failedSources", []):
+            print(f"[DB1] {source}.env tidak dapat diimbas sepenuhnya.", file=sys.stderr)
         print(f"[OLLAMA] {MODEL}: {summary}")
     except RuntimeError as error:
         print(f"[OLLAMA] {error}", file=sys.stderr)

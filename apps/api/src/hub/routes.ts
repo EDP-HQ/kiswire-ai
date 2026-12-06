@@ -34,6 +34,15 @@ export async function hubRoutes(fastify: FastifyInstance, { db }: { db?: Pool })
     });
     await hub.register(aiAdminRoutes, { db });
     hub.get('/factories', () => listHubFactories());
+    hub.get('/active-agents', async (_request, reply) => {
+      if (!db) return reply.code(503).send();
+      const { rows } = await db.query(`
+        SELECT code, name, agent_type AS type
+        FROM ai.agent_registry
+        WHERE is_active
+        ORDER BY code`);
+      return reply.header('Cache-Control', 'no-store').send(rows);
+    });
     hub.get('/databases', async (_request, reply) => {
       const [jarvis, postgres, db1] = await Promise.allSettled([
         checkJarvisConnection(),
@@ -87,7 +96,8 @@ export async function hubRoutes(fastify: FastifyInstance, { db }: { db?: Pool })
       if (!agent) return reply.code(503).send();
       const metadata = await scanDb1Metadata();
       const assigned = new Set(agent.assignedDatabases);
-      const scannedAssigned = metadata.databases.filter(row => assigned.has(row.name.toLowerCase())).length;
+      const scannedNames = new Set(metadata.databases.map(row => row.name.toLowerCase()));
+      const scannedAssigned = [...assigned].filter(name => scannedNames.has(name)).length;
       return { ...metadata, agent: { ...agent, scannedAssigned } };
     }
     catch { return reply.code(503).send(); }

@@ -3,12 +3,13 @@
 import { useCallback, useState, useEffect, useRef } from 'react';
 import { copy, type Language } from '../../app/language';
 
-export type StationIdentity = { workerId: string; name: string; role: 'OPERATOR' | 'SUPERVISOR' };
+export type StationIdentity = { workerId: string; name: string; role: 'OPERATOR' | 'SUPERVISOR'; sessionToken: string };
 
 interface AuthModalProps {
   stationPort: number;
   isOpen: boolean;
   purpose?: 'LOGIN' | 'SUPERVISOR_OVERRIDE';
+  currentSessionToken?: string;
   onSuccess: (userData: StationIdentity) => void;
   onCancel?: () => void;
   language: Language;
@@ -21,6 +22,7 @@ export function QuickAuthModal({
   stationPort,
   isOpen,
   purpose = 'LOGIN',
+  currentSessionToken,
   onSuccess,
   onCancel,
   language,
@@ -39,7 +41,10 @@ export function QuickAuthModal({
     setError(undefined);
     try {
       const res = await fetch('/api/v1/auth/station-access', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: {
+          'Content-Type': 'application/json',
+          ...(currentSessionToken ? { Authorization: `Bearer ${currentSessionToken}` } : {}),
+        },
         body: JSON.stringify({ stesenPort: stationPort, purpose, ...payload }),
         signal: controller.signal,
       });
@@ -54,7 +59,7 @@ export function QuickAuthModal({
       setError('loginFailed');
       setPin('');
     } finally { pending.current = null; }
-  }, [onSuccess, purpose, stationPort]);
+  }, [currentSessionToken, onSuccess, purpose, stationPort]);
 
   useEffect(() => () => pending.current?.abort(), []);
 

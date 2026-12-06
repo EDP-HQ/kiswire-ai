@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import sql from 'mssql';
+import type { Db1Source } from './db1-sources';
 
 export const factoryChoices = [
   { id: '40', code: 'KSB', name: 'KSB' },
@@ -10,23 +11,13 @@ export const factoryChoices = [
 
 const pools = new Map<string, Promise<sql.ConnectionPool>>();
 
-export function connectSql(prefix: 'KSB' | 'JARVIS' | 'DB1', target?: string) {
-  const key = target ? `${prefix}:${target}` : prefix;
+function connectPool(key: string, credentials: {
+  server: string; user: string; password: string; port?: number; database: string;
+}) {
   const existing = pools.get(key);
   if (existing) return existing;
-  const readOnly = prefix === 'DB1';
-  const server = process.env[`${prefix}_SERVER`] || (readOnly ? process.env.KSB_SERVER : undefined);
-  const user = readOnly ? process.env.DB1_COLLECTION_USER : process.env[`${prefix}_USER`];
-  const password = readOnly ? process.env.DB1_COLLECTION_PASS : process.env[`${prefix}_PASS`];
-  const port = process.env[`${prefix}_PORT`] || (readOnly ? process.env.KSB_PORT : undefined);
-  if (!server || !user || !password) throw new Error('SQL connection is unconfigured');
-  if (readOnly && ['sa', process.env.KSB_USER, process.env.JARVIS_USER].some(login => login?.trim().toLowerCase() === user.trim().toLowerCase())) {
-    throw new Error('DB1 requires a separate reader');
-  }
-  const database = target || (prefix === 'KSB' ? process.env.LOGIN_DATABASE || 'ksbcimdb' :
-    prefix === 'JARVIS' ? process.env.JARVIS_DATABASE || 'JARVIS_DB' : process.env.DB1_DATABASE || 'master');
   const pool = new sql.ConnectionPool({
-    server, user, password, port: port ? Number(port) : undefined, database,
+    ...credentials,
     connectionTimeout: 6000, requestTimeout: 6000, pool: { max: 4 },
     options: { encrypt: process.env.HUB_SQL_ENCRYPT === 'true', trustServerCertificate: process.env.HUB_SQL_ENCRYPT !== 'true' },
   });
@@ -34,6 +25,29 @@ export function connectSql(prefix: 'KSB' | 'JARVIS' | 'DB1', target?: string) {
   const pending = pool.connect().catch((err: unknown) => { pools.delete(key); throw err; });
   pools.set(key, pending);
   return pending;
+}
+
+export function connectSql(prefix: 'KSB' | 'JARVIS') {
+  const server = process.env[`${prefix}_SERVER`];
+  const user = process.env[`${prefix}_USER`];
+  const password = process.env[`${prefix}_PASS`];
+  const port = process.env[`${prefix}_PORT`];
+  if (!server || !user || !password) throw new Error('SQL connection is unconfigured');
+  const database = prefix === 'KSB' ? process.env.LOGIN_DATABASE || 'ksbcimdb' : process.env.JARVIS_DATABASE || 'JARVIS_DB';
+  return connectPool(prefix, { server, user, password, port: port ? Number(port) : undefined, database });
+}
+
+export function connectDb1(source: Db1Source, database = source.database) {
+  const { server, user, password } = source;
+  const port = source.port ? Number(source.port) : undefined;
+  if (!/^(sql server|sqlserver|mssql)$/i.test(source.type) || !server || !user || !password || !database ||
+      (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535))) {
+    throw new Error('Collection source is unconfigured or unsupported');
+  }
+  if (['sa', process.env.KSB_USER, process.env.JARVIS_USER].some(login => login?.trim().toLowerCase() === user.toLowerCase())) {
+    throw new Error('DB1 requires a separate reader');
+  }
+  return connectPool(`${source.id}:${database}`, { server, user, password, port, database });
 }
 
 export async function closeLoginPools() {

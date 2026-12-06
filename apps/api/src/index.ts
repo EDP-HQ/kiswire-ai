@@ -3,6 +3,7 @@ import cors from '@fastify/cors';
 import { Pool } from 'pg';
 import { authRoutes } from './routes/auth';
 import { hubRoutes } from './hub/routes';
+import { workplaceRoutes } from './routes/workplace';
 
 const fastify = Fastify({ logger: true });
 
@@ -22,6 +23,7 @@ async function startServer() {
   await fastify.register(cors, { origin: true, credentials: true });
   await fastify.register(authRoutes, { db });
   await fastify.register(hubRoutes, { db });
+  await fastify.register(workplaceRoutes);
 
   const port = Number(process.env.PORT ?? 9000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be an integer from 1 to 65535.');

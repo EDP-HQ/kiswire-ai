@@ -45,7 +45,11 @@ button { background: #91e9d5; color: #102523; border-color: #91e9d5; font-weight
 .ai-table-wrap tr:last-child td { border-bottom: 0; }
 .ai-record-subtitle { display: block; color: #aebfc3; font-size: .85rem; overflow-wrap: anywhere; }
 .ai-search { margin-block: 1rem; align-items: flex-end; }
+.ai-add-assignment { display: inline-block; margin-top: .5rem; background: #91e9d5; color: #102523; font-weight: 700; text-decoration: none; border-radius: .45rem; padding: .65rem .8rem; }
 .ai-search input { width: min(24rem, 60vw); }
+.ai-search .ai-object-filter { width: min(14rem, 60vw); }
+.ai-search .ai-version-filter { width: 7rem; }
+.ai-search select { min-height: 2.75rem; font: inherit; color: inherit; background: #111b1e; border: 1px solid #53666b; border-radius: .45rem; padding: .55rem .8rem; }
 .ai-editor-form { display: grid; gap: .9rem; margin-top: 1rem; max-width: 52rem; }
 .ai-editor-form input:not([type="checkbox"]), .ai-editor-form textarea, .ai-editor-form select {
   width: 100%; font: inherit; color: inherit; background: #111b1e; border: 1px solid #53666b; border-radius: .45rem; padding: .55rem .8rem;
@@ -54,5 +58,36 @@ button { background: #91e9d5; color: #102523; border-color: #91e9d5; font-weight
 .ai-checkbox { display: flex; align-items: center; gap: .45rem; min-height: 1.9rem; }
 .ai-checkbox input { min-height: 1rem; width: 1rem; }
 .ai-tag-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; }
+.ai-assignment-filters { flex: 0 0 100%; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 20rem)); }
 .ai-tag-grid fieldset { border: 1px solid #53666b; border-radius: .45rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.station-session { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .85rem; margin-bottom: 1rem; padding: .8rem 1.2rem; }
+.station-session span { display: block; margin-top: .15rem; color: #aebfc3; font-size: .85rem; }
+.department-workspace { display: grid; grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.workplace-workflows ul, .workplace-files { list-style: none; padding: 0; margin: 0; }
+.workplace-workflows li { border-top: 1px solid #38494d; padding-block: .75rem; overflow-wrap: anywhere; }
+.workplace-workflows small { display: block; margin-top: .25rem; }
+.workplace-workflows small, .workplace-muted, .workplace-turn small { color: #aebfc3; }
+.workplace-workflows p { margin: .45rem 0 0; }
+.workplace-chat { display: grid; gap: .85rem; min-width: 0; }
+.workplace-chat h2 { margin: 0; }
+.workplace-log { display: flex; flex-direction: column; gap: .75rem; min-height: 14rem; max-height: min(55vh, 38rem); overflow: auto; }
+.workplace-turn { max-width: min(100%, 62ch); padding: .75rem 1rem; border-radius: .65rem; background: #223236; overflow-wrap: anywhere; }
+.workplace-user { align-self: end; background: #224944; }
+.workplace-assistant { align-self: start; }
+.workplace-turn p { margin: .35rem 0 0; white-space: pre-wrap; }
+.workplace-composer { display: grid; gap: .65rem; border-top: 1px solid #38494d; padding-top: .85rem; }
+.workplace-composer textarea { width: 100%; resize: vertical; min-height: 4.25rem; padding: .7rem .8rem; font: inherit; color: inherit; background: #111b1e; border: 1px solid #53666b; border-radius: .45rem; }
+.workplace-files:empty { display: none; }
+.workplace-files, .workplace-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
+.workplace-files li { display: flex; gap: .35rem; align-items: center; padding-left: .65rem; border: 1px solid #53666b; border-radius: .45rem; font-size: .9rem; overflow-wrap: anywhere; }
+.workplace-files button { padding: .3rem .55rem; color: inherit; background: transparent; border: 0; }
+.workplace-upload span { display: flex; align-items: center; min-height: 2.75rem; padding: .45rem .65rem; border: 1px solid #53666b; border-radius: .45rem; cursor: pointer; }
+.workplace-upload input:focus-visible + span { outline: 2px solid #f4ce7a; outline-offset: 3px; }
+.workplace-upload input:disabled + span, .department-workspace button:disabled { opacity: .55; cursor: default; }
+.workplace-send { margin-inline-start: auto; }
+.workplace-camera video { display: block; max-height: 18rem; width: 100%; margin-bottom: .45rem; background: #111b1e; border-radius: .45rem; }
+@media (max-width: 43rem) {
+  .department-workspace { grid-template-columns: 1fr; }
+  .workplace-chat { grid-row: 1; }
+}

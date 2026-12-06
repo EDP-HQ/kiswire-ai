@@ -41,13 +41,21 @@ async function latestDb1Analysis() {
   return null;
 }
 
+async function activeAgentRegistry() {
+  try {
+    const response = await hubRequest('active-agents');
+    if (response.ok) return await response.json();
+  } catch { /* Service status can still be shown when the registry is unavailable. */ }
+  return null;
+}
+
 export async function GET(request: Request) {
   const access = await getManagerStatusAccess(request.headers.get('x-kiswire-manager-status'));
   if (!access) {
     return new NextResponse(null, { status: 403 });
   }
 
-  const [ollama, agentStatuses, databases, db1Analysis] = await Promise.all([
+  const [ollama, agentStatuses, databases, db1Analysis, activeAgents] = await Promise.all([
     ollamaStatus(),
     Promise.all(agents.map(async ({ port }) => ({
       port,
@@ -55,7 +63,8 @@ export async function GET(request: Request) {
     }))),
     databaseStatus(),
     access.db1Analysis ? latestDb1Analysis() : undefined,
+    activeAgentRegistry(),
   ]);
 
-  return NextResponse.json({ ollama, agents: agentStatuses, databases, db1Analysis }, { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json({ ollama, agents: agentStatuses, databases, db1Analysis, activeAgents }, { headers: { 'Cache-Control': 'no-store' } });
 }

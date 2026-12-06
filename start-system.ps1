@@ -41,22 +41,20 @@ try {
 
     if (-not $env:DATABASE_URL) {
         $pgRoot = Join-Path $env:LOCALAPPDATA 'PapaBuilder\PostgreSQL'
-        $apiEnv = Join-Path $pgRoot 'api.env'
-        if (Test-Path -LiteralPath $apiEnv) {
-            $pgCtl = Join-Path $pgRoot 'pgsql\bin\pg_ctl.exe'
-            $pgData = Join-Path $pgRoot 'data'
-            if (-not (Test-Path -LiteralPath $pgCtl) -or
-                -not (Test-Path -LiteralPath (Join-Path $pgData 'PG_VERSION'))) {
-                throw "PostgreSQL installation is incomplete in $pgRoot."
-            }
+        $projectEnv = Join-Path $PSScriptRoot 'apps\db\postgres.env'
+        $previousEnv = Join-Path $pgRoot 'api.env'
+        if (-not (Test-Path -LiteralPath $projectEnv) -and -not (Test-Path -LiteralPath $previousEnv)) {
+            throw 'Set DATABASE_URL or configure apps\db\postgres.env before starting Kiswire Factory AI Hub.'
+        }
+        $pgCtl = Join-Path $pgRoot 'pgsql\bin\pg_ctl.exe'
+        $pgData = Join-Path $pgRoot 'data'
+        if ((Test-Path -LiteralPath $pgCtl) -and
+            (Test-Path -LiteralPath (Join-Path $pgData 'PG_VERSION'))) {
             & $pgCtl status -D $pgData | Out-Null
             if ($LASTEXITCODE -ne 0) {
                 & $pgCtl start -D $pgData -l (Join-Path $pgRoot 'postgresql.log') -w -t 30
                 if ($LASTEXITCODE -ne 0) { throw "PostgreSQL could not start. See $pgRoot\postgresql.log." }
             }
-            $services[0].Arguments = "--env-file=`"$apiEnv`" " + $services[0].Arguments
-        } else {
-            throw 'Set DATABASE_URL or configure the local PostgreSQL installation before starting Kiswire Factory AI Hub.'
         }
     }
 

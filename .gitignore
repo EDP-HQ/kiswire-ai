@@ -1,5 +1,6 @@
 .env
 .env.local
+apps/db/*.env
 node_modules/
 .next/
 .next-station-*/

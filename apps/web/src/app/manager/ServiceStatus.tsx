@@ -3,13 +3,21 @@
 import { useEffect, useState } from 'react';
 import { copy, type Language } from '../language';
 import { agents } from '../agent-ports';
+import { adminCopy } from './ai-admin/admin-copy';
 
 type Snapshot = {
   ollama: { online: boolean; model: string; available: boolean };
   agents: { port: number; online: boolean }[];
   databases: { jarvis: boolean | null; postgres: boolean | null; db1: boolean | null };
   db1Analysis?: { recordedAt: string; model: string; summary: string } | null;
+  activeAgents?: { code: string; name: string; type: 'orchestrator' | 'department' | 'specialist' }[] | null;
 };
+
+function agentTitle(code: string) {
+  return code.split('_').filter(Boolean).map(word =>
+    /^(AI|API|DB1|EDP|HR|IT|SQL)$/.test(word) ? word : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
+  ).join(' ');
+}
 
 export function ServiceStatus({ language, statusToken }: { language: Language; statusToken?: string }) {
   const text = copy[language];
@@ -66,7 +74,7 @@ export function ServiceStatus({ language, statusToken }: { language: Language; s
       {status?.ollama.online && <p>{status.ollama.model} · {status.ollama.available ? text.modelAvailable : text.modelMissing}</p>}
     </section>
     <section className="card">
-      <h2>{text.agents}</h2>
+      <h2>{text.workplaces}</h2>
       <ul className="service-status-list" aria-live="polite">
         {agents.map(({ port, label }) => {
           const online = status?.agents?.find(agent => agent.port === port)?.online;
@@ -78,6 +86,24 @@ export function ServiceStatus({ language, statusToken }: { language: Language; s
           </li>;
         })}
       </ul>
+    </section>
+    <section className="card">
+      <h2>{text.activeAgents}</h2>
+      {status?.activeAgents?.length ? <ul className="service-status-list" aria-live="polite">
+        {status.activeAgents.map(agent => {
+          const workplace = agents.find(entry => 'registryCode' in entry && entry.registryCode === agent.code);
+          const online = status.agents.find(entry => entry.port === workplace?.port)?.online;
+          return <li key={agent.code}>
+            <span>{agent.name}<span className="ai-record-subtitle">{agentTitle(agent.code)} - {adminCopy[language][agent.type]}</span></span>
+            <span className={online === false ? 'status-offline' : 'status'}
+              title={workplace ? `${text.workplaces} · Port ${workplace.port}` : undefined}>
+              {!workplace ? adminCopy[language].active : online === true ? text.online : online === false ? text.offline : text.unavailable}
+            </span>
+          </li>;
+        })}
+      </ul> : <p role="status">
+        {pending ? text.checking : status?.activeAgents ? text.noActiveAgents : text.unavailable}
+      </p>}
     </section>
   </>;
 }

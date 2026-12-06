@@ -50,6 +50,9 @@ def summarize_db1(metadata: dict) -> str:
         f"{agent['scannedAssigned']} diimbas. Katalog mempunyai {agent['classifications']} klasifikasi, "
         f"termasuk {agent['reviewed']} yang mempunyai hasil semakan."
     )
+    failed_sources = metadata.get("failedSources", [])
+    if failed_sources:
+        measured += f" Sumber dengan kegagalan imbasan: {', '.join(failed_sources)}."
     commentary = re.match(r"[^.!?\d]{1,240}[.!?](?=\s|$)", " ".join(summary.split()))
     if commentary:
         return f"{measured} {commentary.group()}"
