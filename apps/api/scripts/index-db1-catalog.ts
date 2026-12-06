@@ -13,7 +13,7 @@ async function main() {
       SELECT * FROM jsonb_populate_recordset(NULL::ai.db1_object_labels, $1::jsonb)
       ON CONFLICT (object_key) DO NOTHING`, [JSON.stringify(labels)]);
     const saved = await pool.query<{ count: number }>('SELECT count(*)::int AS count FROM ai.db1_object_labels');
-    console.log(`DB1 catalog labels: ${saved.rows[0].count}/${rows.length}; databases skipped after query failure: ${failed.length}.`);
+    console.log(`Catalog labels: ${saved.rows[0].count}/${rows.length}; databases skipped after query failure: ${failed.length}.`);
   } finally {
     await pool.end();
     await closeLoginPools();
