@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { checkFactoryCredential, checkJarvisConnection, closeLoginPools, listHubFactories, readHubAccess } from './sql-login';
-import { checkDb1Connection, scanDb1Metadata } from './db1';
+import { checkCollectionConnections, scanDb1Metadata } from './db1';
 import { readDb1AgentContext } from './ai-catalog';
 import { aiAdminRoutes } from './ai-admin';
 
@@ -44,15 +44,17 @@ export async function hubRoutes(fastify: FastifyInstance, { db }: { db?: Pool })
       return reply.header('Cache-Control', 'no-store').send(rows);
     });
     hub.get('/databases', async (_request, reply) => {
-      const [jarvis, postgres, db1] = await Promise.allSettled([
+      const [jarvis, postgres, collection] = await Promise.allSettled([
         checkJarvisConnection(),
         db?.query('SELECT 1 AS connected'),
-        checkDb1Connection(),
+        checkCollectionConnections(),
       ]);
+      const sources = collection.status === 'fulfilled' ? collection.value : {};
       return reply.header('Cache-Control', 'no-store').send({
         jarvis: jarvis.status === 'fulfilled',
         postgres: !!db && postgres.status === 'fulfilled',
-        db1: db1.status === 'fulfilled',
+        db1: sources.db1 === true,
+        db2: sources.db2 === true,
       });
     });
     hub.get('/db1-analysis', async (_request, reply) => {

@@ -13,11 +13,14 @@ const readerGuard = `
 `;
 
 type ObjectCounts = { tables: number; views: number; functions: number; procedures: number };
-type Database = { name: string; source: Db1Source; accessible: boolean };
+type Database = { name: string; source: Db1Source; status: 'ready' | 'unavailable' | 'failed' };
+type ScannedDatabase = { name: string; source: string } & ObjectCounts;
 
-export async function checkDb1Connection() {
-  await Promise.any(db1Sources().map(async source =>
+export async function checkCollectionConnections() {
+  const sources = db1Sources();
+  const results = await Promise.allSettled(sources.map(async source =>
     (await connectDb1(source)).request().query(`${readerGuard} SELECT 1 AS connected`)));
+  return Object.fromEntries(sources.map((source, index) => [source.id, results[index].status === 'fulfilled']));
 }
 
 async function countObjects({ source, name }: Database): Promise<ObjectCounts | undefined> {
@@ -36,21 +39,24 @@ async function countObjects({ source, name }: Database): Promise<ObjectCounts | 
 }
 
 async function listDatabases() {
-  const configured = await Promise.all(db1Sources().map(async (source) => {
-    if (!source.discover) return { databases: [{ source, name: source.database, accessible: true }] };
+  const configured = await Promise.all(db1Sources().map(async (source): Promise<{ databases: Database[]; failedSource?: string }> => {
+    if (!source.discover) return { databases: [{ source, name: source.database, status: 'ready' }] };
     try {
       const { recordset } = await (await connectDb1(source)).request().query<{ name: string; accessible: number; state: string }>(`
         ${readerGuard}
         SELECT name, HAS_DBACCESS(name) AS accessible, state_desc AS state
         FROM sys.databases WHERE database_id > 4 ORDER BY name;`);
-      const selected = source.databaseNames
-        ? recordset.filter(row => source.databaseNames?.includes(row.name.toLowerCase()))
-        : recordset;
-      return { databases: selected.map(row => ({
-        source, name: row.name, accessible: row.accessible === 1 && row.state === 'ONLINE',
-      })) };
+      const catalog = new Map(recordset.map(row => [row.name.toLowerCase(), row]));
+      const selected = source.databaseNames ?? [...catalog.keys()];
+      return { databases: selected.map(name => {
+        const row = catalog.get(name);
+        return { source, name: row?.name ?? name, status: row?.accessible === 1 && row.state === 'ONLINE' ? 'ready' : 'unavailable' };
+      }) };
     } catch {
-      return { databases: [], failedSource: source.id };
+      return {
+        databases: (source.databaseNames ?? []).map(name => ({ source, name, status: 'failed' })),
+        failedSource: source.id,
+      };
     }
   }));
   const unique = new Map<string, Database>();
@@ -59,40 +65,62 @@ async function listDatabases() {
       const { source, name } = database;
       const key = JSON.stringify([source.server.toLowerCase(), source.port || '1433', name.toLowerCase()]);
       const previous = unique.get(key);
-      if (!previous || (database.accessible && (!previous.accessible || (previous.source.discover && !source.discover)))) {
+      const explicit = !source.discover || !!source.databaseNames;
+      const previousDiscoversAll = previous?.source.discover && !previous.source.databaseNames;
+      if (!previous || (database.status === 'ready' && (previous.status !== 'ready' || (explicit && previousDiscoversAll)))) {
         unique.set(key, database);
       }
     }
   }
   const discoveryFailures = configured.flatMap(result => result.failedSource ? [result.failedSource] : []);
   return {
-    visible: unique.size,
-    candidates: [...unique.values()].filter(database => database.accessible),
+    listed: [...unique.values()],
+    candidates: [...unique.values()].filter(database => database.status === 'ready'),
     discoveryFailures,
   };
 }
 
 export async function scanDb1Metadata() {
-  const { visible, candidates, discoveryFailures } = await listDatabases();
-  const databases: ({ name: string; source: string } & ObjectCounts)[] = [];
+  const { listed, candidates, discoveryFailures } = await listDatabases();
+  const databases: ScannedDatabase[] = [];
+  const issues = listed.filter(row => row.status !== 'ready').map(({ name, source, status }) => ({ name, source: source.id, status }));
   const failedSources = new Set(discoveryFailures);
   for (let index = 0; index < candidates.length; index += 4) {
-    const batch = await Promise.all(candidates.slice(index, index + 4).map(async database => {
-      const counts = await countObjects(database);
-      if (counts) return { name: database.name, source: database.source.id, ...counts };
-      failedSources.add(database.source.id);
-    }));
-    databases.push(...batch.filter(row => row !== undefined));
+    const batch = candidates.slice(index, index + 4);
+    const results = await Promise.all(batch.map(countObjects));
+    for (const [position, { name, source }] of batch.entries()) {
+      const counts = results[position];
+      if (counts) {
+        databases.push({ name, source: source.id, ...counts });
+      } else {
+        failedSources.add(source.id);
+        issues.push({ name, source: source.id, status: 'failed' });
+      }
+    }
   }
-  const totals = databases.reduce((total, row) => ({
+  const sources = db1Sources().map(({ id }) => {
+    const rows = databases.filter(row => row.source === id);
+    const skipped = issues.filter(row => row.source === id);
+    return {
+      id, visible: rows.length + skipped.length, scanned: rows.length,
+      inaccessible: skipped.filter(row => row.status === 'unavailable').length,
+      failed: skipped.filter(row => row.status === 'failed').length,
+      discoveryFailed: discoveryFailures.includes(id), totals: sumCounts(rows),
+    };
+  });
+  return {
+    visible: listed.length, scanned: databases.length,
+    inaccessible: issues.filter(row => row.status === 'unavailable').length,
+    failed: issues.filter(row => row.status === 'failed').length,
+    failedSources: [...failedSources].sort(), totals: sumCounts(databases), databases, sources, issues,
+  };
+}
+
+function sumCounts(databases: ScannedDatabase[]) {
+  return databases.reduce((total, row) => ({
     tables: total.tables + row.tables, views: total.views + row.views,
     functions: total.functions + row.functions, procedures: total.procedures + row.procedures,
   }), { tables: 0, views: 0, functions: 0, procedures: 0 });
-  return {
-    visible, scanned: databases.length, inaccessible: visible - candidates.length,
-    failed: candidates.length - databases.length,
-    failedSources: [...failedSources].sort(), totals, databases,
-  };
 }
 
 type CatalogObject = { id: number; database_name: string; schema_name: string; object_name: string; object_kind: string; createdAt: string };

@@ -8,7 +8,7 @@ import { adminCopy } from './ai-admin/admin-copy';
 type Snapshot = {
   ollama: { online: boolean; model: string; available: boolean };
   agents: { port: number; online: boolean }[];
-  databases: { jarvis: boolean | null; postgres: boolean | null; db1: boolean | null };
+  databases: { jarvis: boolean | null; postgres: boolean | null; db1: boolean | null; db2: boolean | null };
   db1Analysis?: { recordedAt: string; model: string; summary: string } | null;
   activeAgents?: { code: string; name: string; type: 'orchestrator' | 'department' | 'specialist' }[] | null;
 };
@@ -50,7 +50,7 @@ export function ServiceStatus({ language, statusToken }: { language: Language; s
     <section className="card">
       <h2>{text.databases}</h2>
       <ul className="service-status-list" aria-live="polite">
-        {([['jarvis', 'JARVIS_DB (SQL Server)'], ['db1', 'D1_DB (Main DB1 Server)'], ['postgres', 'PostgreSQL']] as const).map(([key, label]) => {
+        {([['jarvis', 'JARVIS_DB (SQL Server)'], ['db1', 'DB1 (SQL Server)'], ['db2', 'DB2 (SQL Server)'], ['postgres', 'PostgreSQL']] as const).map(([key, label]) => {
           const online = status?.databases?.[key];
           return <li key={key}>
             <span>{label}</span>

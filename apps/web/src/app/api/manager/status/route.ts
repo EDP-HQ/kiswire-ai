@@ -27,10 +27,10 @@ async function databaseStatus() {
     const response = await hubRequest('databases');
     if (response.ok) {
       const result = await response.json();
-      return { jarvis: result.jarvis === true, postgres: result.postgres === true, db1: result.db1 === true };
+      return { jarvis: result.jarvis === true, postgres: result.postgres === true, db1: result.db1 === true, db2: result.db2 === true };
     }
   } catch { /* A failed API request cannot confirm either connection. */ }
-  return { jarvis: null, postgres: null, db1: null };
+  return { jarvis: null, postgres: null, db1: null, db2: null };
 }
 
 async function latestDb1Analysis() {

@@ -10,6 +10,7 @@ MODEL = os.getenv("DEFAULT_LLM_MODEL", "qwen3:4b-instruct")
 
 def summarize_db1(metadata: dict) -> str:
     facts = {field: metadata[field] for field in ("visible", "scanned", "inaccessible", "failed", "totals")}
+    facts["sources"] = metadata.get("sources", [])
     prompt = (
         "Terangkan batas liputan imbasan metadata SQL Server ini dalam satu ayat Bahasa Melayu, maksimum 25 perkataan. "
         "Jika liputan separa, nyatakan bahawa kesimpulan hanya mewakili pangkalan data yang dapat diimbas. "
@@ -39,11 +40,24 @@ def summarize_db1(metadata: dict) -> str:
     summary = message.get("content") if isinstance(message, dict) else None
     if not isinstance(summary, str) or not summary.strip():
         raise RuntimeError(f"Ollama tidak memulangkan ringkasan untuk {MODEL}.")
-    totals = facts["totals"]
+    measured = format_scan_summary(metadata)
+    commentary = re.match(r"[^.!?\d]{1,240}[.!?](?=\s|$)", " ".join(summary.split()))
+    if commentary:
+        return f"{measured} {commentary.group()}"
+    return measured
+
+
+def format_scan_summary(metadata: dict) -> str:
+    totals = metadata["totals"]
     agent = metadata["agent"]
+    coverage = " ".join(
+        f"{source['id'].upper()} mengimbas {source['scanned']} daripada {source['visible']} pangkalan data."
+        for source in metadata.get("sources", [])
+    )
     measured = (
-        f"{facts['scanned']} daripada {facts['visible']} pangkalan data diimbas. "
-        f"{facts['inaccessible']} tidak tersedia kepada pembaca DB1 dan {facts['failed']} gagal diimbas. "
+        f"{coverage + ' ' if coverage else ''}"
+        f"Jumlah {metadata['scanned']} daripada {metadata['visible']} pangkalan data diimbas. "
+        f"{metadata['inaccessible']} tidak tersedia kepada akaun pembaca dan {metadata['failed']} gagal diimbas. "
         f"Objek yang kelihatan: {totals['tables']} jadual, {totals['views']} view, "
         f"{totals['functions']} fungsi dan {totals['procedures']} prosedur tersimpan. "
         f"Penugasan PostgreSQL meliputi {len(agent['assignedDatabases'])} pangkalan data; "
@@ -53,7 +67,4 @@ def summarize_db1(metadata: dict) -> str:
     failed_sources = metadata.get("failedSources", [])
     if failed_sources:
         measured += f" Sumber dengan kegagalan imbasan: {', '.join(failed_sources)}."
-    commentary = re.match(r"[^.!?\d]{1,240}[.!?](?=\s|$)", " ".join(summary.split()))
-    if commentary:
-        return f"{measured} {commentary.group()}"
     return measured

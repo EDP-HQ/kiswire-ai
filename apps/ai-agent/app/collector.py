@@ -5,7 +5,7 @@ import sys
 import time
 from urllib.request import Request, urlopen
 
-from summarizer import MODEL, summarize_db1
+from summarizer import MODEL, format_scan_summary, summarize_db1
 
 
 def call_hub(path: str, payload: dict | None = None, timeout: int = 8):
@@ -26,32 +26,44 @@ def call_hub(path: str, payload: dict | None = None, timeout: int = 8):
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Kiswire Factory AI Hub collector")
-    parser.add_argument("--once", action="store_true", help="Analisis metadata DB1 sekali dan keluar")
+    parser.add_argument("--once", action="store_true", help="Analisis metadata semua sumber DB sekali dan keluar")
     args = parser.parse_args()
     plant = os.getenv('PLANT_ID', 'KLG-01')
     print(f"Kiswire Factory AI Hub collector started for {plant}")
 
     started = time.monotonic()
     outcome = "success"
+    analysis_model = MODEL
     try:
         metadata = call_hub("db1-metadata", timeout=90)
-        summary = summarize_db1(metadata)
-        call_hub("db1-analysis", {"metadata": metadata, "summary": summary, "model": MODEL})
+        if metadata.get("inaccessible") or metadata.get("failedSources"):
+            outcome = "error"
+        try:
+            summary = summarize_db1(metadata)
+        except RuntimeError as error:
+            print(f"[OLLAMA] {error}", file=sys.stderr)
+            summary = format_scan_summary(metadata)
+            analysis_model = "metadata"
+            outcome = "error"
+        call_hub("db1-analysis", {"metadata": metadata, "summary": summary, "model": analysis_model})
         agent = metadata["agent"]
         print(f"[PostgreSQL] {agent['code']}: {agent['activeAssignments']} penugasan aktif, "
               f"{agent['classifications']} klasifikasi, {agent['scannedAssigned']}/{len(agent['assignedDatabases'])} "
               "pangkalan data yang ditugaskan diimbas.")
-        print(f"[DB1] {metadata['scanned']}/{metadata['visible']} pangkalan data diimbas.")
+        for source in metadata.get("sources", []):
+            print(f"[{source['id'].upper()}] {source['scanned']}/{source['visible']} pangkalan data diimbas.")
+        for issue in metadata.get("issues", []):
+            print(f"[{issue['source'].upper()}] {issue['name']}: {issue['status']}", file=sys.stderr)
         for source in metadata.get("failedSources", []):
-            print(f"[DB1] {source}.env tidak dapat diimbas sepenuhnya.", file=sys.stderr)
-        print(f"[OLLAMA] {MODEL}: {summary}")
+            print(f"[{source.upper()}] Sumber tidak dapat diimbas sepenuhnya.", file=sys.stderr)
+        print(f"[ANALYSIS] {analysis_model}: {summary}")
     except RuntimeError as error:
-        print(f"[OLLAMA] {error}", file=sys.stderr)
+        print(f"[COLLECTION] {error}", file=sys.stderr)
         outcome = "error"
 
     try:
         call_hub("transactions", {
-            "outcome": outcome, "plant": plant, "model": MODEL,
+            "outcome": outcome, "plant": plant, "model": analysis_model,
             "duration": round((time.monotonic() - started) * 1000),
         })
         print("[AUDIT] AI transaction recorded.")
